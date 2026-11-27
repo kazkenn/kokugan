@@ -9915,7 +9915,7 @@ _nv_windows if not(W and _G._nv_saveWindows)then return end W.load()if#W.pending
 ==0 then return end local names={}for _,e in W.pending do names[#names+1]=e.
 title end _nvL.xnotify('Restore tabs from previous session?',table.concat(names,
 ', '),{actions={{icon='check',onClick=function()W.restoreAll()end},{icon='clear'
-,onClick=function()W.pending={}W.save()end}}})end)task.delay(40,
+,onClick=function()W.pending={}W.save()end}}})end)task.delay(8,
 _nvMarkWelcomeDone)_nvAfterBoot(4.8,function()if _G._nvBoot.firstRun then return
 end if type(_nvL.xnotify)~='function'then return end if _isMobile then _nvL.
 xnotify('Tutorial',
@@ -14701,7 +14701,7 @@ enabled=false,fov=false,boxes=true,names=true,health=true,tracers=true,skeleton=
 false,teamCheck=true,teamColors=false,visibleOnly=false,npcs=false,distance=true
 ,fovSize=160,maxDistance=300,boxThickness=1.5}local API={}local setters={}local
 panel,overlay,container,fovRing local entries={}local conns={}local scanAcc,
-renderAcc=0,0 local saveToken=0 local RENDER_STEP=1/45 local rayParams=
+renderAcc=0,0 local saveToken=0 local RENDER_STEP=1/30 local rayParams=
 RaycastParams.new()rayParams.FilterType=Enum.RaycastFilterType.Exclude local
 lastRayChar=nil local lastFovVisible,lastFovSize,lastFovColor=nil,nil,nil
 local function themeColor()if typeof(_G._nv_themeColor)=='Color3'then return _G.
@@ -14747,20 +14747,21 @@ createInstance('UIStroke',{Parent=fovRing,Color=themeColor(),Thickness=1.5,
 Transparency=0.35,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})fovRing:
 SetAttribute('StrokeRef',fovStroke)if type(_nvL.applyThemeTo)=='function'then
 pcall(_nvL.applyThemeTo,overlay)end return true end local function destroyEntry(
-entry)if entry.box then entry.box:Destroy()end for _,obj in entry.corners do if
-obj.Parent then obj:Destroy()end end for _,obj in entry.bones do if obj.Parent
-then obj:Destroy()end end for _,key in{'name','dist','healthBack','healthFill',
-'tracer'}do if entry[key]and entry[key].Parent then entry[key]:Destroy()end end
-end local function hideEntry(entry)if entry.box then entry.box.Visible=false end
-if entry.name then entry.name.Visible=false end if entry.dist then entry.dist.
-Visible=false end if entry.healthBack then entry.healthBack.Visible=false end if
-entry.healthFill then entry.healthFill.Visible=false end if entry.tracer then
-entry.tracer.Visible=false end for _,obj in entry.corners do obj.Visible=false
-end for _,obj in entry.bones do obj.Visible=false end end local function
-createEntry(target)ensureOverlay()local entry={corners={},bones={}}entry.box=
-createInstance('Frame',{Parent=container,Name='Box',BackgroundColor3=themeColor(
-),BackgroundTransparency=1,BorderSizePixel=0,Visible=false,ZIndex=2})entry.
-boxStroke=createInstance('UIStroke',{Parent=entry.box,Color=themeColor(),
+entry)if entry.boxStroke and entry.boxStroke.Parent then entry.boxStroke:
+Destroy()end if entry.box then entry.box:Destroy()end for _,obj in entry.corners
+do if obj.Parent then obj:Destroy()end end for _,obj in entry.bones do if obj.
+Parent then obj:Destroy()end end for _,key in{'name','dist','healthBack',
+'healthFill','tracer'}do if entry[key]and entry[key].Parent then entry[key]:
+Destroy()end end end local function hideEntry(entry)if entry.box then entry.box.
+Visible=false end if entry.name then entry.name.Visible=false end if entry.dist
+then entry.dist.Visible=false end if entry.healthBack then entry.healthBack.
+Visible=false end if entry.healthFill then entry.healthFill.Visible=false end if
+entry.tracer then entry.tracer.Visible=false end for _,obj in entry.corners do
+obj.Visible=false end for _,obj in entry.bones do obj.Visible=false end end
+local function createEntry(target)ensureOverlay()local entry={corners={},bones={
+}}entry.box=createInstance('Frame',{Parent=container,Name='Box',BackgroundColor3
+=themeColor(),BackgroundTransparency=1,BorderSizePixel=0,Visible=false,ZIndex=2}
+)entry.boxStroke=createInstance('UIStroke',{Parent=entry.box,Color=themeColor(),
 Thickness=state.boxThickness,Transparency=0.08,ApplyStrokeMode=Enum.
 ApplyStrokeMode.Border})for i=1,8 do local c=makeLine(container,'Corner'..i,3)c.
 BackgroundSize=nil entry.corners[i]=c end entry.name=makeText(container,'Name',
@@ -14788,120 +14789,115 @@ end end for char,entry in entries do if not alive[char]then destroyEntry(entry)
 entries[char]=nil end end end local function projection(cam,position)local ok,
 screenPoint,onScreen=pcall(function()return cam:WorldToViewportPoint(position)
 end)if not ok then return nil,false end return screenPoint,onScreen end
-local function getBounds(cam,char,root)local center=projection(cam,root.Position
+local function getBounds(cam,root,head)local center=projection(cam,root.Position
 )if not center or center.Z<=0 then return nil end local vp=cam.ViewportSize if
 center.X<-320 or center.X>vp.X+320 or center.Y<-320 or center.Y>vp.Y+320 then
-return nil end local ok,cframe,size=pcall(function()return char:GetBoundingBox()
-end)if not ok or typeof(cframe)~='CFrame'or typeof(size)~='Vector3'then local
-pad=38 return math.floor(center.X-pad),math.floor(center.Y-pad*1.4),math.floor(
-center.X+pad),math.floor(center.Y+pad*1.4)end local minX,minY,maxX,maxY=math.
-huge,math.huge,-math.huge,-math.huge local front=false for _,dx in{-0.5,0.5}do
-for _,dy in{-0.5,0.5}do for _,dz in{-0.5,0.5}do local world=cframe*Vector3.new(
-dx*size.X,dy*size.Y,dz*size.Z)local point=projection(cam,world)if point and
-point.Z>0 then front=true minX=math.min(minX,point.X)minY=math.min(minY,point.Y)
-maxX=math.max(maxX,point.X)maxY=math.max(maxY,point.Y)end end end end if not
-front then local pad=38 return math.floor(center.X-pad),math.floor(center.Y-pad*
-1.4),math.floor(center.X+pad),math.floor(center.Y+pad*1.4)end minX=math.max(minX
-,-320)minY=math.max(minY,-320)maxX=math.min(maxX,vp.X+320)maxY=math.min(maxY,vp.
-Y+320)if maxX-minX<3 or maxY-minY<3 then return nil end return math.floor(minX),
-math.floor(minY),math.floor(maxX),math.floor(maxY)end local function rootPartOf(
-target)if not target or not target.char then return nil end local humanoid=
-target.humanoid local root=humanoid and humanoid.RootPart or nil if root and
-root.Parent then return root end root=target.char:FindFirstChild(
-'HumanoidRootPart')if root and root.Parent then return root end local torso=
-target.char:FindFirstChild('Torso')or target.char:FindFirstChild('UpperTorso')if
-torso and torso.Parent then return torso end return target.char:
-FindFirstChildWhichIsA('BasePart')end local function visibleCheck(cam,head,char)
-local origin=cam.CFrame.Position local delta=head.Position-origin if delta.
-Magnitude<=0.1 then return true end local myChar=_nvL.lp and _nvL.lp.Character
-or nil if lastRayChar~=myChar then lastRayChar=myChar rayParams.
-FilterDescendantsInstances=myChar and{myChar}or{}end local ok,hit=pcall(function
-()return workspace:Raycast(origin,delta,rayParams)end)if not ok or not hit then
-return true end return hit.Instance and hit.Instance:IsDescendantOf(char)or
-false end local function setBone(line,cam,a,b,color)if not(a and b and a.Parent
-and b.Parent)then line.Visible=false return end local p1=projection(cam,a.
-Position)local p2=projection(cam,b.Position)if not(p1 and p2)or p1.Z<=0 or p2.Z
-<=0 then line.Visible=false return end local dx,dy=p2.X-p1.X,p2.Y-p1.Y local
-length=math.sqrt(dx*dx+dy*dy)if length<1 then line.Visible=false return end line
-.Visible=true line.BackgroundColor3=color line.Position=UDim2.fromOffset((p1.X+
-p2.X)/2,(p1.Y+p2.Y)/2)line.Size=UDim2.fromOffset(length,state.boxThickness)line.
-Rotation=math.deg(math.atan2(dy,dx))end local function paintBoneLines(entry,
-target,cam,color)local humanoid=target.humanoid local pairsList=humanoid and
-humanoid.RigType==Enum.HumanoidRigType.R15 and R15_BONES or R6_BONES for i,bone
-in entry.bones do if i>#pairsList then bone.Visible=false end end for i,pair in
-pairsList do local bone=entry.bones[i]if not bone or not bone.Parent then bone=
-makeLine(container,'Bone'..i,2)entry.bones[i]=bone end setBone(bone,cam,target.
-char:FindFirstChild(pair[1]),target.char:FindFirstChild(pair[2]),color)end end
-local function paintBounds(entry,minX,minY,maxX,maxY,color,health)local width=
-math.max(2,maxX-minX)local height=math.max(2,maxY-minY)entry.box.Visible=true
-entry.box.Position=UDim2.fromOffset(minX,minY)entry.box.Size=UDim2.fromOffset(
-width,height)entry.boxStroke.Color=color entry.boxStroke.Thickness=state.
-boxThickness local arm=math.min(14,math.max(6,width*0.18))local leg=math.min(14,
-math.max(6,height*0.18))local specs={{Vector2.new(minX,minY),UDim2.fromOffset(
-arm,state.boxThickness)},{Vector2.new(minX,minY),UDim2.fromOffset(state.
-boxThickness,leg)},{Vector2.new(maxX-arm,minY),UDim2.fromOffset(arm,state.
-boxThickness)},{Vector2.new(maxX-state.boxThickness,minY),UDim2.fromOffset(state
-.boxThickness,leg)},{Vector2.new(minX,maxY-state.boxThickness),UDim2.fromOffset(
-arm,state.boxThickness)},{Vector2.new(minX,maxY-leg),UDim2.fromOffset(state.
-boxThickness,leg)},{Vector2.new(maxX-arm,maxY-state.boxThickness),UDim2.
-fromOffset(arm,state.boxThickness)},{Vector2.new(maxX-state.boxThickness,maxY-
-leg),UDim2.fromOffset(state.boxThickness,leg)}}for i,spec in specs do local
-corner=entry.corners[i]if not corner or not corner.Parent then corner=makeLine(
-container,'Corner'..i,3)entry.corners[i]=corner end corner.Visible=true corner.
-BackgroundColor3=color corner.Position=UDim2.fromOffset(spec[1].X,spec[1].Y)
-corner.Size=spec[2]end local labelY=math.max(0,minY-18)entry.name.Visible=state.
-names if state.names then entry.name.Position=UDim2.fromOffset(minX,labelY)entry
-.name.Size=UDim2.fromOffset(math.max(90,width),16)entry.name.TextColor3=color
-end entry.dist.Visible=state.distance if state.distance then entry.dist.Position
-=UDim2.fromOffset(math.max(0,maxX-110),labelY)entry.dist.Size=UDim2.fromOffset(
-110,16)entry.dist.TextColor3=C.SUB end entry.healthBack.Visible=state.health
-entry.healthFill.Visible=state.health if state.health then entry.healthBack.
-Position=UDim2.fromOffset(minX,math.max(0,minY-5))entry.healthBack.Size=UDim2.
-fromOffset(width,4)local fill=math.clamp(tonumber(health)or 0,0,1)entry.
-healthFill.Position=UDim2.fromOffset(minX,math.max(0,minY-5))entry.healthFill.
-Size=UDim2.fromOffset(math.max(1,width*fill),4)entry.healthFill.BackgroundColor3
-=Color3.fromRGB(255-math.floor(fill*160),80+math.floor(fill*150),90)end end
-local function updateFov()if not(fovRing and fovRing.Parent)then return end if
-lastFovVisible==state.fov and(not state.fov or lastFovSize==state.fovSize)then
-return end lastFovVisible,lastFovSize=state.fov,state.fovSize fovRing.Visible=
-state.fov if not state.fov then return end local size=state.fovSize*2 fovRing.
-Size=UDim2.fromOffset(size,size)fovRing.Position=UDim2.fromScale(0.5,0.5)local
-stroke=fovRing:GetAttribute('StrokeRef')if stroke then local col=themeColor()if
-lastFovColor~=col then stroke.Color=col lastFovColor=col end end end
-local function update()local cam=workspace.CurrentCamera if not cam then return
-end local vp=cam.ViewportSize local myRoot=rootPartOf({char=_nvL.lp and _nvL.lp.
-Character,humanoid=_nvL.lp and _nvL.lp.Character and _nvL.lp.Character:
-FindFirstChildOfClass('Humanoid')})local origin=Vector2.new(vp.X/2,vp.Y)for char
-,entry in entries do local target=entry.target local humanoid=target and target.
-humanoid if not(char.Parent and humanoid and humanoid.Parent and humanoid.Health
->0)then hideEntry(entry)continue end local root=rootPartOf(target)local head=
-char:FindFirstChild('Head')or root if not(root and head)then hideEntry(entry)
-continue end local distance=myRoot and(myRoot.Position-root.Position).Magnitude
-or(cam.CFrame.Position-root.Position).Magnitude if state.maxDistance>0 and
-distance>state.maxDistance then hideEntry(entry)continue end if state.
-visibleOnly and not visibleCheck(cam,head,char)then hideEntry(entry)continue end
-local minX,minY,maxX,maxY=getBounds(cam,char,root)if not minX then hideEntry(
-entry)continue end local color=state.teamColors and target.teamColor or
-themeColor()local health=humanoid.MaxHealth>0 and humanoid.Health/humanoid.
-MaxHealth or 0 paintBounds(entry,minX,minY,maxX,maxY,color,health)entry.name.
-Text=target.name..(state.health and('  '..math.max(0,math.floor(humanoid.Health)
-)..' HP')or'')entry.dist.Text=math.floor(distance+0.5)..'m'if state.skeleton
-then paintBoneLines(entry,target,cam,color)else for _,bone in entry.bones do
-bone.Visible=false end end if state.tracers then local point=projection(cam,head
-.Position)if point and point.Z>0 then local targetPos=Vector2.new(point.X,point.
-Y)local delta=targetPos-origin local length=delta.Magnitude if length>2 then
-entry.tracer.Visible=true entry.tracer.BackgroundColor3=color entry.tracer.
-Position=UDim2.fromOffset(origin.X+delta.X/2,origin.Y+delta.Y/2)entry.tracer.
-Size=UDim2.fromOffset(length,math.max(1,state.boxThickness))entry.tracer.
-Rotation=math.deg(math.atan2(delta.Y,delta.X))else entry.tracer.Visible=false
-end else entry.tracer.Visible=false end else entry.tracer.Visible=false end end
-updateFov()end local function startRender()if conns.render then return end
-ensureOverlay()scanAcc,renderAcc=0,0 conns.added=players.PlayerAdded:Connect(
-function()task.defer(scanTargets)end)conns.removing=players.PlayerRemoving:
-Connect(function(p)local char=p.Character if char and entries[char]then
-destroyEntry(entries[char])entries[char]=nil end end)conns.scan=runService.
-Heartbeat:Connect(function(dt)scanAcc+=dt if scanAcc>=(state.npcs and 0.7 or
-0.35)then scanAcc=0 pcall(scanTargets)end end)conns.render=runService.
+return nil end local topPoint=projection(cam,(head or root).Position+Vector3.
+new(0,0.45,0))local bottomPoint=projection(cam,root.Position-Vector3.new(0,0.95,
+0))local minY,maxY if topPoint and bottomPoint and topPoint.Z>0 and bottomPoint.
+Z>0 then minY,maxY=math.min(topPoint.Y,bottomPoint.Y),math.max(topPoint.Y,
+bottomPoint.Y)else local pad=42 minY,maxY=center.Y-pad,center.Y+pad end if maxY-
+minY<6 then local mid=(minY+maxY)/2 minY,maxY=mid-24,mid+24 end local halfWidth=
+math.clamp((maxY-minY)*0.3,10,72)local minX=center.X-halfWidth local maxX=center
+.X+halfWidth if maxX<-320 or minX>vp.X+320 or maxY<-320 or minY>vp.Y+320 then
+return nil end return math.floor(minX),math.floor(minY),math.floor(maxX),math.
+floor(maxY)end local function rootPartOf(target)if not target or not target.char
+then return nil end local humanoid=target.humanoid local root=humanoid and
+humanoid.RootPart or nil if root and root.Parent then return root end root=
+target.char:FindFirstChild('HumanoidRootPart')if root and root.Parent then
+return root end local torso=target.char:FindFirstChild('Torso')or target.char:
+FindFirstChild('UpperTorso')if torso and torso.Parent then return torso end
+return target.char:FindFirstChildWhichIsA('BasePart')end local function
+visibleCheck(cam,head,char)local origin=cam.CFrame.Position local delta=head.
+Position-origin if delta.Magnitude<=0.1 then return true end local myChar=_nvL.
+lp and _nvL.lp.Character or nil if lastRayChar~=myChar then lastRayChar=myChar
+rayParams.FilterDescendantsInstances=myChar and{myChar}or{}end local ok,hit=
+pcall(function()return workspace:Raycast(origin,delta,rayParams)end)if not ok or
+not hit then return true end return hit.Instance and hit.Instance:
+IsDescendantOf(char)or false end local function setBone(line,cam,a,b,color)if
+not(a and b and a.Parent and b.Parent)then line.Visible=false return end local
+p1=projection(cam,a.Position)local p2=projection(cam,b.Position)if not(p1 and p2
+)or p1.Z<=0 or p2.Z<=0 then line.Visible=false return end local dx,dy=p2.X-p1.X,
+p2.Y-p1.Y local length=math.sqrt(dx*dx+dy*dy)if length<1 then line.Visible=false
+return end line.Visible=true line.BackgroundColor3=color line.Position=UDim2.
+fromOffset((p1.X+p2.X)/2,(p1.Y+p2.Y)/2)line.Size=UDim2.fromOffset(length,state.
+boxThickness)line.Rotation=math.deg(math.atan2(dy,dx))end local function
+paintBoneLines(entry,target,cam,color)local humanoid=target.humanoid local
+pairsList=humanoid and humanoid.RigType==Enum.HumanoidRigType.R15 and R15_BONES
+or R6_BONES for i,bone in entry.bones do if i>#pairsList then bone.Visible=false
+end end for i,pair in pairsList do local bone=entry.bones[i]if not bone or not
+bone.Parent then bone=makeLine(container,'Bone'..i,2)entry.bones[i]=bone end
+setBone(bone,cam,target.char:FindFirstChild(pair[1]),target.char:FindFirstChild(
+pair[2]),color)end end local function paintBounds(entry,minX,minY,maxX,maxY,
+color,health)local width=math.max(2,maxX-minX)local height=math.max(2,maxY-minY)
+entry.box.Visible=true entry.box.Position=UDim2.fromOffset(minX,minY)entry.box.
+Size=UDim2.fromOffset(width,height)entry.boxStroke.Color=color entry.boxStroke.
+Thickness=state.boxThickness local arm=math.min(14,math.max(6,width*0.18))local
+leg=math.min(14,math.max(6,height*0.18))local specs={{Vector2.new(minX,minY),
+UDim2.fromOffset(arm,state.boxThickness)},{Vector2.new(minX,minY),UDim2.
+fromOffset(state.boxThickness,leg)},{Vector2.new(maxX-arm,minY),UDim2.
+fromOffset(arm,state.boxThickness)},{Vector2.new(maxX-state.boxThickness,minY),
+UDim2.fromOffset(state.boxThickness,leg)},{Vector2.new(minX,maxY-state.
+boxThickness),UDim2.fromOffset(arm,state.boxThickness)},{Vector2.new(minX,maxY-
+leg),UDim2.fromOffset(state.boxThickness,leg)},{Vector2.new(maxX-arm,maxY-state.
+boxThickness),UDim2.fromOffset(arm,state.boxThickness)},{Vector2.new(maxX-state.
+boxThickness,maxY-leg),UDim2.fromOffset(state.boxThickness,leg)}}for i,spec in
+specs do local corner=entry.corners[i]if not corner or not corner.Parent then
+corner=makeLine(container,'Corner'..i,3)entry.corners[i]=corner end corner.
+Visible=true corner.BackgroundColor3=color corner.Position=UDim2.fromOffset(spec
+[1].X,spec[1].Y)corner.Size=spec[2]end local labelY=math.max(0,minY-18)entry.
+name.Visible=state.names if state.names then entry.name.Position=UDim2.
+fromOffset(minX,labelY)entry.name.Size=UDim2.fromOffset(math.max(90,width),16)
+entry.name.TextColor3=color end entry.dist.Visible=state.distance if state.
+distance then entry.dist.Position=UDim2.fromOffset(math.max(0,maxX-110),labelY)
+entry.dist.Size=UDim2.fromOffset(110,16)entry.dist.TextColor3=C.SUB end entry.
+healthBack.Visible=state.health entry.healthFill.Visible=state.health if state.
+health then entry.healthBack.Position=UDim2.fromOffset(minX,math.max(0,minY-5))
+entry.healthBack.Size=UDim2.fromOffset(width,4)local fill=math.clamp(tonumber(
+health)or 0,0,1)entry.healthFill.Position=UDim2.fromOffset(minX,math.max(0,minY-
+5))entry.healthFill.Size=UDim2.fromOffset(math.max(1,width*fill),4)entry.
+healthFill.BackgroundColor3=Color3.fromRGB(255-math.floor(fill*160),80+math.
+floor(fill*150),90)end end local function updateFov()if not(fovRing and fovRing.
+Parent)then return end if lastFovVisible==state.fov and(not state.fov or
+lastFovSize==state.fovSize)then return end lastFovVisible,lastFovSize=state.fov,
+state.fovSize fovRing.Visible=state.fov if not state.fov then return end local
+size=state.fovSize*2 fovRing.Size=UDim2.fromOffset(size,size)fovRing.Position=
+UDim2.fromScale(0.5,0.5)local stroke=fovRing:GetAttribute('StrokeRef')if stroke
+then local col=themeColor()if lastFovColor~=col then stroke.Color=col
+lastFovColor=col end end end local function update()local cam=workspace.
+CurrentCamera if not cam then return end local vp=cam.ViewportSize local myRoot=
+rootPartOf({char=_nvL.lp and _nvL.lp.Character,humanoid=_nvL.lp and _nvL.lp.
+Character and _nvL.lp.Character:FindFirstChildOfClass('Humanoid')})local origin=
+Vector2.new(vp.X/2,vp.Y)for char,entry in entries do local target=entry.target
+local humanoid=target and target.humanoid if not(char.Parent and humanoid and
+humanoid.Parent and humanoid.Health>0)then hideEntry(entry)continue end local
+root=rootPartOf(target)local head=char:FindFirstChild('Head')or root if not(root
+and head)then hideEntry(entry)continue end local distance=myRoot and(myRoot.
+Position-root.Position).Magnitude or(cam.CFrame.Position-root.Position).
+Magnitude if state.maxDistance>0 and distance>state.maxDistance then hideEntry(
+entry)continue end if state.visibleOnly and not visibleCheck(cam,head,char)then
+hideEntry(entry)continue end local minX,minY,maxX,maxY=getBounds(cam,root,head)
+if not minX then hideEntry(entry)continue end local color=state.teamColors and
+target.teamColor or themeColor()local health=humanoid.MaxHealth>0 and humanoid.
+Health/humanoid.MaxHealth or 0 paintBounds(entry,minX,minY,maxX,maxY,color,
+health)entry.name.Text=target.name..(state.health and('  '..math.max(0,math.
+floor(humanoid.Health))..' HP')or'')entry.dist.Text=math.floor(distance+0.5)..
+'m'if state.skeleton then paintBoneLines(entry,target,cam,color)else for _,bone
+in entry.bones do bone.Visible=false end end if state.tracers then local point=
+projection(cam,head.Position)if point and point.Z>0 then local targetPos=Vector2
+.new(point.X,point.Y)local delta=targetPos-origin local length=delta.Magnitude
+if length>2 then entry.tracer.Visible=true entry.tracer.BackgroundColor3=color
+entry.tracer.Position=UDim2.fromOffset(origin.X+delta.X/2,origin.Y+delta.Y/2)
+entry.tracer.Size=UDim2.fromOffset(length,math.max(1,state.boxThickness))entry.
+tracer.Rotation=math.deg(math.atan2(delta.Y,delta.X))else entry.tracer.Visible=
+false end else entry.tracer.Visible=false end else entry.tracer.Visible=false
+end end updateFov()end local function startRender()if conns.render then return
+end ensureOverlay()scanAcc,renderAcc=0,0 conns.added=players.PlayerAdded:
+Connect(function()task.defer(scanTargets)end)conns.removing=players.
+PlayerRemoving:Connect(function(p)local char=p.Character if char and entries[
+char]then destroyEntry(entries[char])entries[char]=nil end end)conns.scan=
+runService.Heartbeat:Connect(function(dt)scanAcc+=dt if scanAcc>=(state.npcs and
+0.7 or 0.35)then scanAcc=0 pcall(scanTargets)end end)conns.render=runService.
 RenderStepped:Connect(function(dt)renderAcc+=dt if renderAcc<RENDER_STEP then
 return end renderAcc=0 pcall(update)end)pcall(scanTargets)end local function
 stopRender()for _,connection in conns do pcall(function()connection:Disconnect()
@@ -36812,12 +36808,12 @@ preload(urls)local probes={}for i=1,#urls do probes[i]=createInstance(
 )end local finished=false task.spawn(function()pcall(function()game:GetService(
 'ContentProvider'):PreloadAsync(probes)end)for i=1,#probes do pcall(function()
 probes[i]:Destroy()end)end finished=true end)local t0=os.clock()while not
-finished and os.clock()-t0<4 do _G._nv_bootPulse=os.clock()task.wait(0.05)end
+finished and os.clock()-t0<1.25 do _G._nv_bootPulse=os.clock()task.wait(0.05)end
 end local bootOk,bootErr=pcall(function()stage('Loading resources..')task.wait()
-local iconAt=os.clock()while not _G._nv_moltoReady and os.clock()-iconAt<4 do _G
-._nv_bootPulse=os.clock()task.wait(0.05)end if not flagOn('artwork')then stage(
-'Loading resources..')local urls={}local cfg=type(_genv)=='table'and _genv.
-KokuganArtwork or nil local function push(id)local digits=tostring(id or''):
+local iconAt=os.clock()while not _G._nv_moltoReady and os.clock()-iconAt<1.25 do
+_G._nv_bootPulse=os.clock()task.wait(0.05)end if not flagOn('artwork')then
+stage('Loading resources..')local urls={}local cfg=type(_genv)=='table'and _genv
+.KokuganArtwork or nil local function push(id)local digits=tostring(id or''):
 match('%d+')if digits then urls[#urls+1]='rbxassetid://'..digits end end if
 type(cfg)=='table'then push(cfg.Home)push(cfg.Commands)push(cfg.Players)push(cfg
 .Scripts)push(cfg.Music)push(cfg.Plus)push(cfg.Settings)end if#urls==0 then
@@ -36892,77 +36888,64 @@ local function _nv_env()local env=_G pcall(function()if type(getgenv)==
 env end local _genv=_nv_env()local _request=rawget(_genv,'request')or rawget(
 _genv,'http_request')do __DARKLUA_BUNDLE_MODULES.c()({_nvL=_nvL,_request=
 _request})end do __DARKLUA_BUNDLE_MODULES.d()({_genv=_genv,_nvN=_nvN})end if not
-game:IsLoaded()then game.Loaded:Wait()end(function()local env=_nv_env()
-local function running()return type(env.nametags_client)=='table'or(type(shared)
-=='table'and type(shared.nametags_client)=='table')end if running()or rawget(env
-,'_nv_tags')then return end env._nv_tags=true local CLIENT_URL=
-'https://ugh.rawth.net/client.lua'local CLIENT_LOAD_ATTEMPTS=4 local
-CLIENT_LOAD_RETRY_INTERVAL_SEC=1.2 local function fetchClient()if type(_G.
-_nv_installWsThrottle)=='function'then pcall(_G._nv_installWsThrottle)end local
-body=_nvL._nvHttpGet(CLIENT_URL,{minLen=32,expect='lua',retries=2,retryDelay=0.8
-})if type(body)~='string'then return nil end return _safeLoadstring(body)end
-task.spawn(function()task.wait(math.max(0,5-(os.clock()-_nvL.bootAt)))local
-settingsBy=os.clock()+10 while not _nvL.settingsLoaded and os.clock()<settingsBy
-do task.wait(0.2)end local chunk for attempt=1,CLIENT_LOAD_ATTEMPTS do if
-running()then return end local ok,fn=pcall(fetchClient)chunk=ok and type(fn)==
-'function'and fn or nil if chunk then break end if attempt<CLIENT_LOAD_ATTEMPTS
-then task.wait(CLIENT_LOAD_RETRY_INTERVAL_SEC)end end if chunk and not running()
-then pcall(chunk)else env._nv_tags=nil end end)end)()if _G._nv_ls_setstage then
-_G._nv_ls_setstage('Loading resources..',0.32)elseif _G._nv_ls_status then _G.
-_nv_ls_status.Text='Loading resources..'end local tweenService=game:GetService(
-'TweenService')local players=game:GetService('Players')local runService=game:
-GetService('RunService')local userInputService=game:GetService(
-'UserInputService')_nvL.marketplaceService=game:GetService('MarketplaceService')
-_nvL.lp=players.LocalPlayer if not _nvL.lp then pcall(function()_nvL.lp=players.
-LocalPlayerAdded:Wait()end)end do local refHolder local nilRef local function
-holder()if not refHolder then refHolder=createInstance('Part')end return
-refHolder end local function mintRef(inst)local ok,handle=pcall(function()local
-box=holder()box:SetAttribute('r',inst)return box:GetAttribute('r')end)if ok and
-typeof(handle)=='InstanceHandle'then return handle end return nil end _G.
-_nv_setRepRoot=function(root,target)if not root or typeof(sethiddenproperty)~=
-'function'then return false end if nilRef==nil then nilRef=false if typeof(
-gethiddenproperty)=='function'then local ok,value=pcall(gethiddenproperty,
-holder(),'PhysicsRepRootRef')if ok and typeof(value)=='InstanceHandle'then
-nilRef=value end end end if nilRef then local ref=nilRef if target then ref=
-mintRef(target)end if ref and pcall(sethiddenproperty,root,'PhysicsRepRootRef',
-ref)then return true end end return(pcall(sethiddenproperty,root,
-'PhysicsRepRootPart',target))end end function _nvL.getClientPingMs()local ok,ms=
-pcall(function()return math.floor(_nvL.lp:GetNetworkPing()*1000)end)if ok then
-return ms end ok,ms=pcall(function()return math.floor(game:GetService('Stats').
-Network.ServerStatsItem['Data Ping']:GetValue())end)return ok and ms or 0 end
-_nvL.gui=_nvL.lp:WaitForChild('PlayerGui')local mouse=_nvL.lp:GetMouse()local
-_isMobile=userInputService.TouchEnabled and not userInputService.KeyboardEnabled
-local C={PANEL=Color3.fromRGB(23,18,19),STROKE=Color3.fromRGB(72,34,36),ACCENT=
-Color3.fromRGB(230,30,30),TEXT=Color3.fromRGB(255,110,110),DIM=Color3.fromRGB(
-175,62,62),ACTION=Color3.fromRGB(255,60,60),DANGER=Color3.fromRGB(239,68,68),BG=
-Color3.fromRGB(18,14,15),CARD=Color3.fromRGB(32,22,24),ELEVATED=Color3.fromRGB(
-46,28,30),OVERLAY=Color3.fromRGB(15,11,12),SHINE=Color3.fromRGB(255,80,80),DIV=
-Color3.fromRGB(52,30,32),SUB=Color3.fromRGB(255,140,140),TIME=Color3.fromRGB(235
-,110,110),GLOW=Color3.fromRGB(150,35,35)}function _G._nv_addBlendedShine(parent,
-radius,zIndex)if not parent then return end local prior=parent:FindFirstChild(
-'SurfaceShine')if prior then return prior end local rad=radius or 10 local wash=
-createInstance('Frame',{Name='SurfaceShine',Size=UDim2.fromScale(1,1),
-BackgroundColor3=C.SHINE,BackgroundTransparency=0.88,BorderSizePixel=0,ZIndex=
-zIndex or(parent.ZIndex+1),Active=false})pcall(function()wash.Interactable=false
-end)pcall(function()wash.Parent=parent end)pcall(function()createInstance(
-'UICorner',{Parent=wash,CornerRadius=UDim.new(0,rad)})end)pcall(function()local
-washGrad=createInstance('UIGradient',{Rotation=90,Transparency=NumberSequence.
-new({NumberSequenceKeypoint.new(0,0.22),NumberSequenceKeypoint.new(0.42,0.58),
-NumberSequenceKeypoint.new(0.78,0.92),NumberSequenceKeypoint.new(1,1)}),Parent=
-wash})end)return wash end local function _nv_accentColorSequence()local hi=C.
-ACCENT or Color3.fromRGB(32,186,168)local lo=hi:Lerp(Color3.new(0,0,0),0.22)
-return ColorSequence.new({ColorSequenceKeypoint.new(0,hi),ColorSequenceKeypoint.
-new(1,lo)})end function _G._nv_addColorGradient(parent,radius,zIndex)if not
-parent then return end local prior=parent:FindFirstChild('ColorGradient')if
-prior then pcall(function()local g=prior:FindFirstChildOfClass('UIGradient')if g
-then g.Color=_nv_accentColorSequence()end end)return prior end local rad=radius
-or 10 local wash=createInstance('Frame',{Name='ColorGradient',Size=UDim2.
-fromScale(1,1),BackgroundColor3=Color3.fromRGB(255,80,80),BackgroundTransparency
-=1,BorderSizePixel=0,ZIndex=zIndex or(parent.ZIndex+1),Active=false})pcall(
-function()wash.Interactable=false end)pcall(function()wash.Parent=parent end)
-pcall(function()createInstance('UICorner',{Parent=wash,CornerRadius=UDim.new(0,
-rad)})end)pcall(function()local washGrad=createInstance('UIGradient',{Rotation=
-90,Offset=Vector2.new(0,0.5),Color=_nv_accentColorSequence(),Transparency=
+game:IsLoaded()then game.Loaded:Wait()end pcall(function()if type(_G.
+_nv_installWsThrottle)=='function'then _G._nv_installWsThrottle()end end)if _G.
+_nv_ls_setstage then _G._nv_ls_setstage('Loading resources..',0.32)elseif _G.
+_nv_ls_status then _G._nv_ls_status.Text='Loading resources..'end local
+tweenService=game:GetService('TweenService')local players=game:GetService(
+'Players')local runService=game:GetService('RunService')local userInputService=
+game:GetService('UserInputService')_nvL.marketplaceService=game:GetService(
+'MarketplaceService')_nvL.lp=players.LocalPlayer if not _nvL.lp then pcall(
+function()_nvL.lp=players.LocalPlayerAdded:Wait()end)end do local refHolder
+local nilRef local function holder()if not refHolder then refHolder=
+createInstance('Part')end return refHolder end local function mintRef(inst)local
+ok,handle=pcall(function()local box=holder()box:SetAttribute('r',inst)return box
+:GetAttribute('r')end)if ok and typeof(handle)=='InstanceHandle'then return
+handle end return nil end _G._nv_setRepRoot=function(root,target)if not root or
+typeof(sethiddenproperty)~='function'then return false end if nilRef==nil then
+nilRef=false if typeof(gethiddenproperty)=='function'then local ok,value=pcall(
+gethiddenproperty,holder(),'PhysicsRepRootRef')if ok and typeof(value)==
+'InstanceHandle'then nilRef=value end end end if nilRef then local ref=nilRef if
+target then ref=mintRef(target)end if ref and pcall(sethiddenproperty,root,
+'PhysicsRepRootRef',ref)then return true end end return(pcall(sethiddenproperty,
+root,'PhysicsRepRootPart',target))end end function _nvL.getClientPingMs()local
+ok,ms=pcall(function()return math.floor(_nvL.lp:GetNetworkPing()*1000)end)if ok
+then return ms end ok,ms=pcall(function()return math.floor(game:GetService(
+'Stats').Network.ServerStatsItem['Data Ping']:GetValue())end)return ok and ms or
+0 end _nvL.gui=_nvL.lp:WaitForChild('PlayerGui')local mouse=_nvL.lp:GetMouse()
+local _isMobile=userInputService.TouchEnabled and not userInputService.
+KeyboardEnabled local C={PANEL=Color3.fromRGB(23,18,19),STROKE=Color3.fromRGB(72
+,34,36),ACCENT=Color3.fromRGB(230,30,30),TEXT=Color3.fromRGB(255,110,110),DIM=
+Color3.fromRGB(175,62,62),ACTION=Color3.fromRGB(255,60,60),DANGER=Color3.
+fromRGB(239,68,68),BG=Color3.fromRGB(18,14,15),CARD=Color3.fromRGB(32,22,24),
+ELEVATED=Color3.fromRGB(46,28,30),OVERLAY=Color3.fromRGB(15,11,12),SHINE=Color3.
+fromRGB(255,80,80),DIV=Color3.fromRGB(52,30,32),SUB=Color3.fromRGB(255,140,140),
+TIME=Color3.fromRGB(235,110,110),GLOW=Color3.fromRGB(150,35,35)}function _G.
+_nv_addBlendedShine(parent,radius,zIndex)if not parent then return end local
+prior=parent:FindFirstChild('SurfaceShine')if prior then return prior end local
+rad=radius or 10 local wash=createInstance('Frame',{Name='SurfaceShine',Size=
+UDim2.fromScale(1,1),BackgroundColor3=C.SHINE,BackgroundTransparency=0.88,
+BorderSizePixel=0,ZIndex=zIndex or(parent.ZIndex+1),Active=false})pcall(function
+()wash.Interactable=false end)pcall(function()wash.Parent=parent end)pcall(
+function()createInstance('UICorner',{Parent=wash,CornerRadius=UDim.new(0,rad)})
+end)pcall(function()local washGrad=createInstance('UIGradient',{Rotation=90,
+Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.22),
+NumberSequenceKeypoint.new(0.42,0.58),NumberSequenceKeypoint.new(0.78,0.92),
+NumberSequenceKeypoint.new(1,1)}),Parent=wash})end)return wash end
+local function _nv_accentColorSequence()local hi=C.ACCENT or Color3.fromRGB(32,
+186,168)local lo=hi:Lerp(Color3.new(0,0,0),0.22)return ColorSequence.new({
+ColorSequenceKeypoint.new(0,hi),ColorSequenceKeypoint.new(1,lo)})end function _G
+._nv_addColorGradient(parent,radius,zIndex)if not parent then return end local
+prior=parent:FindFirstChild('ColorGradient')if prior then pcall(function()local
+g=prior:FindFirstChildOfClass('UIGradient')if g then g.Color=
+_nv_accentColorSequence()end end)return prior end local rad=radius or 10 local
+wash=createInstance('Frame',{Name='ColorGradient',Size=UDim2.fromScale(1,1),
+BackgroundColor3=Color3.fromRGB(255,80,80),BackgroundTransparency=1,
+BorderSizePixel=0,ZIndex=zIndex or(parent.ZIndex+1),Active=false})pcall(function
+()wash.Interactable=false end)pcall(function()wash.Parent=parent end)pcall(
+function()createInstance('UICorner',{Parent=wash,CornerRadius=UDim.new(0,rad)})
+end)pcall(function()local washGrad=createInstance('UIGradient',{Rotation=90,
+Offset=Vector2.new(0,0.5),Color=_nv_accentColorSequence(),Transparency=
 NumberSequence.new({NumberSequenceKeypoint.new(0,0.22),NumberSequenceKeypoint.
 new(0.42,0.58),NumberSequenceKeypoint.new(0.78,0.92),NumberSequenceKeypoint.new(
 1,1)}),Parent=wash})end)pcall(function()local bag=_G._nvColorGradients if type(
@@ -38779,7 +38762,7 @@ writefile)=='function'then writefile('Kokugan/theme.txt','Modern')writefile(
 'Modern'then saved='Modern'end _nvL.currentThemeName=saved _G._nvThemeName=saved
 end)pcall(_nvL.applyTheme,_nvL.currentThemeName)_G._nvAfterBoot(function()local
 DISCORD='https://kokugan.wtf'if type(_nvL.xnotify)~='function'then return end
-task.wait(_G._nvBoot.firstRun and 5.5 or 9.5)_nvL.xnotify('Join the Discord',
+task.wait(_G._nvBoot.firstRun and 1.5 or 2.5)_nvL.xnotify('Join the Discord',
 'Click to copy '..DISCORD,{persistKey='discord_invite',onClick=function()local
 cb=setclipboard or toclipboard if cb then pcall(cb,DISCORD)end end,clickedText=
 'Copied to clipboard!'})end)local function runIntro(replay)return
