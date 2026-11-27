@@ -1,6 +1,5 @@
--- Kokugan Lite - 67 LARP CLIENT  (safe build)
+-- Kokugan Lite - 67 LARP CLIENT  (clean ESP build)
 -- F1 ESP | F2 AIMBOT | F3 TEAM/ENEMIES/BOTH | F4 UNLOAD
--- Low object count on purpose: no Drawing.Image, no HTTP fetch, no fallback UI.
 local G = type(getgenv) == "function" and getgenv() or _G
 local old = G._KokuganLite
 if type(old) == "table" and type(old.stop) == "function" then pcall(old.stop) end
@@ -17,8 +16,8 @@ local ENEMY_COLOR = Color3.fromRGB(255, 45, 45)
 local CROSS_COLOR = Color3.fromRGB(120, 220, 255)
 local AIM_FOV = 35
 local MAX_DISTANCE = 400
-local MAX_DRAWN = 12
-local MAX_BONES = 14
+local MAX_DRAWN = 14
+local MAX_BONES = 18
 local CROSS_RADIUS = 16
 local CROSS_THICKNESS = 1
 
@@ -61,11 +60,10 @@ local entries = {}
 local function makeEntry(store, key)
 	local e = {bones = {}}
 	e.box = newDraw("Square"); set(e.box, "Thickness", 2); set(e.box, "Filled", false); set(e.box, "ZIndex", 10); hide(e.box)
-	e.head = newDraw("Circle"); set(e.head, "Thickness", 2); set(e.head, "Filled", false); set(e.head, "NumSides", 24); set(e.head, "ZIndex", 14); hide(e.head)
+	e.head = newDraw("Circle"); set(e.head, "Thickness", 2); set(e.head, "Filled", false); set(e.head, "NumSides", 32); set(e.head, "ZIndex", 14); hide(e.head)
 	e.hpBack = newDraw("Square"); set(e.hpBack, "Filled", true); set(e.hpBack, "Color", Color3.fromRGB(0, 0, 0)); set(e.hpBack, "ZIndex", 9); hide(e.hpBack)
 	e.hpFill = newDraw("Square"); set(e.hpFill, "Filled", true); set(e.hpFill, "ZIndex", 11); hide(e.hpFill)
-	e.name = newDraw("Text"); set(e.name, "Size", 12); set(e.name, "ZIndex", 13); set(e.name, "Outline", true); hide(e.name)
-	e.dist = newDraw("Text"); set(e.dist, "Size", 11); set(e.dist, "ZIndex", 13); hide(e.dist)
+	e.label = newDraw("Text"); set(e.label, "Size", 12); set(e.label, "ZIndex", 13); set(e.label, "Outline", true); hide(e.label)
 	for i = 1, MAX_BONES do
 		local l = newDraw("Line")
 		set(l, "Thickness", 2); set(l, "ZIndex", 12); hide(l)
@@ -80,11 +78,11 @@ local function getEntry(store, key)
 	return e
 end
 local function hideEntry(e)
-	hide(e.box); hide(e.head); hide(e.hpBack); hide(e.hpFill); hide(e.name); hide(e.dist)
+	hide(e.box); hide(e.head); hide(e.hpBack); hide(e.hpFill); hide(e.label)
 	for _, l in e.bones do hide(l) end
 end
 local function destroyEntry(e)
-	remove(e.box); remove(e.head); remove(e.hpBack); remove(e.hpFill); remove(e.name); remove(e.dist)
+	remove(e.box); remove(e.head); remove(e.hpBack); remove(e.hpFill); remove(e.label)
 	for _, l in e.bones do remove(l) end
 	clearTable(e)
 end
@@ -99,11 +97,12 @@ local function part(c, name)
 	if p and p:IsA("BasePart") then return p end
 	return nil
 end
-local function topOf(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, p.Size.Y / 2, 0)) or nil end
-local function bottomOf(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, -p.Size.Y / 2, 0)) or nil end
-local function sideOf(p, sx, sy) return p and p.CFrame:PointToWorldSpace(Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, 0)) or nil end
+local function ctr(p) return p and p.Position or nil end
+local function top(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, p.Size.Y / 2, 0)) or nil end
+local function bot(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, -p.Size.Y / 2, 0)) or nil end
+local function side(p, sx, sy) return p and p.CFrame:PointToWorldSpace(Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, 0)) or nil end
 
--- Cache parts only when the character changes (one FindFirstChild pass).
+-- Cache parts once per character.
 local function cacheParts(e, char, humanoid)
 	if e.charRef == char and e.humanRef == humanoid and e.cache then return e.cache end
 	e.charRef, e.humanRef = char, humanoid
@@ -111,40 +110,66 @@ local function cacheParts(e, char, humanoid)
 	c.head = part(char, "Head")
 	c.root = humanoid and humanoid.RootPart or part(char, "HumanoidRootPart") or part(char, "Torso") or part(char, "UpperTorso")
 	c.r15 = (humanoid and humanoid.RigType == Enum.HumanoidRigType.R15) or part(char, "UpperTorso") ~= nil
-	if c.r15 then
-		c.UpperTorso = part(char, "UpperTorso"); c.LowerTorso = part(char, "LowerTorso")
-		c.LeftUpperArm = part(char, "LeftUpperArm"); c.LeftLowerArm = part(char, "LeftLowerArm"); c.LeftHand = part(char, "LeftHand")
-		c.RightUpperArm = part(char, "RightUpperArm"); c.RightLowerArm = part(char, "RightLowerArm"); c.RightHand = part(char, "RightHand")
-		c.LeftUpperLeg = part(char, "LeftUpperLeg"); c.LeftLowerLeg = part(char, "LeftLowerLeg"); c.LeftFoot = part(char, "LeftFoot")
-		c.RightUpperLeg = part(char, "RightUpperLeg"); c.RightLowerLeg = part(char, "RightLowerLeg"); c.RightFoot = part(char, "RightFoot")
-	else
-		c.Torso = part(char, "Torso") or part(char, "UpperTorso")
-		c.LeftArm = part(char, "LeftArm"); c.RightArm = part(char, "RightArm")
-		c.LeftLeg = part(char, "LeftLeg"); c.RightLeg = part(char, "RightLeg")
-	end
+	local names = c.r15 and {
+		"UpperTorso", "LowerTorso",
+		"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+		"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+	} or {"Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg"}
+	for _, n in names do c[n] = part(char, n) end
 	e.cache = c
 	return c
 end
 
-local function skeletonWorld(c)
-	local seg = {}
-	local function add(a, b) if a and b then seg[#seg + 1] = {a, b} end end
+-- Build anatomical points once; segments are index pairs so each point is projected once.
+local function buildBody(c)
+	local points, segments, boxIdx = {}, {}, {}
+	local function P(v)
+		if not v then return nil end
+		points[#points + 1] = v
+		return #points
+	end
+	local function S(a, b) if a and b then segments[#segments + 1] = {a, b} end end
+	local function B(...) for _, i in {...} do if i then boxIdx[#boxIdx + 1] = i end end end
+
 	if c.r15 then
 		local ut, lt = c.UpperTorso, c.LowerTorso
-		add(c.head and c.head.Position, ut and topOf(ut))
-		add(ut and bottomOf(ut), lt and topOf(lt))
-		add(sideOf(ut, -1, 1), topOf(c.LeftUpperArm)); add(bottomOf(c.LeftUpperArm), topOf(c.LeftLowerArm)); add(bottomOf(c.LeftLowerArm), c.LeftHand and c.LeftHand.Position)
-		add(sideOf(ut, 1, 1), topOf(c.RightUpperArm)); add(bottomOf(c.RightUpperArm), topOf(c.RightLowerArm)); add(bottomOf(c.RightLowerArm), c.RightHand and c.RightHand.Position)
-		add(sideOf(lt, -1, -1), topOf(c.LeftUpperLeg)); add(bottomOf(c.LeftUpperLeg), topOf(c.LeftLowerLeg)); add(bottomOf(c.LeftLowerLeg), c.LeftFoot and c.LeftFoot.Position)
-		add(sideOf(lt, 1, -1), topOf(c.RightUpperLeg)); add(bottomOf(c.RightUpperLeg), topOf(c.RightLowerLeg)); add(bottomOf(c.RightLowerLeg), c.RightFoot and c.RightFoot.Position)
+		local iHead = P(ctr(c.head))
+		local iHeadTop = P(top(c.head))
+		local iNeck = P(top(ut))
+		local iSpine = P(ctr(ut))
+		local iHips = P(top(lt) or ctr(lt))
+		local iLS = P(side(ut, -1, 1)); local iRS = P(side(ut, 1, 1))
+		local iLE = P(bot(c.LeftUpperArm)); local iLW = P(bot(c.LeftLowerArm)); local iLH = P(ctr(c.LeftHand))
+		local iRE = P(bot(c.RightUpperArm)); local iRW = P(bot(c.RightLowerArm)); local iRH = P(ctr(c.RightHand))
+		local iLHip = P(side(lt, -1, -1)); local iLK = P(bot(c.LeftUpperLeg)); local iLA = P(bot(c.LeftLowerLeg)); local iLF = P(ctr(c.LeftFoot))
+		local iRHip = P(side(lt, 1, -1)); local iRK = P(bot(c.RightUpperLeg)); local iRA = P(bot(c.RightLowerLeg)); local iRF = P(ctr(c.RightFoot))
+		S(iHead, iNeck); S(iNeck, iSpine); S(iSpine, iHips)
+		S(iLS, iLE); S(iLE, iLW); S(iLW, iLH)
+		S(iRS, iRE); S(iRE, iRW); S(iRW, iRH)
+		S(iLHip, iLK); S(iLK, iLA); S(iLA, iLF)
+		S(iRHip, iRK); S(iRK, iRA); S(iRA, iRF)
+		B(iHeadTop, iHead, iLS, iRS, iLH, iRH, iLF, iRF)
+		return points, segments, boxIdx, iHead
 	else
-		add(c.head and c.head.Position, topOf(c.Torso))
-		add(sideOf(c.Torso, -1, 1), topOf(c.LeftArm)); add(bottomOf(c.LeftArm), c.LeftArm and c.LeftArm.Position)
-		add(sideOf(c.Torso, 1, 1), topOf(c.RightArm)); add(bottomOf(c.RightArm), c.RightArm and c.RightArm.Position)
-		add(sideOf(c.Torso, -1, -1), topOf(c.LeftLeg)); add(bottomOf(c.LeftLeg), c.LeftLeg and c.LeftLeg.Position)
-		add(sideOf(c.Torso, 1, -1), topOf(c.RightLeg)); add(bottomOf(c.RightLeg), c.RightLeg and c.RightLeg.Position)
+		local t = c.Torso
+		local iHead = P(ctr(c.head))
+		local iHeadTop = P(top(c.head))
+		local iNeck = P(top(t))
+		local iSpine = P(ctr(t))
+		local iHips = P(bot(t))
+		local iLS = P(side(t, -1, 1)); local iRS = P(side(t, 1, 1))
+		local iLArm = P(top(c.LeftArm)); local iLE = P(bot(c.LeftArm)); local iLH = P(ctr(c.LeftArm))
+		local iRArm = P(top(c.RightArm)); local iRE = P(bot(c.RightArm)); local iRH = P(ctr(c.RightArm))
+		local iLLeg = P(top(c.LeftLeg)); local iLK = P(bot(c.LeftLeg)); local iLF = P(ctr(c.LeftLeg))
+		local iRLeg = P(top(c.RightLeg)); local iRK = P(bot(c.RightLeg)); local iRF = P(ctr(c.RightLeg))
+		S(iHead, iNeck); S(iNeck, iSpine); S(iSpine, iHips)
+		S(iLS, iLArm); S(iLArm, iLE); S(iLE, iLH)
+		S(iRS, iRArm); S(iRArm, iRE); S(iRE, iRH)
+		S(side(t, -1, -1), iLLeg); S(iLLeg, iLK); S(iLK, iLF)
+		S(side(t, 1, -1), iRLeg); S(iRLeg, iRK); S(iRK, iRF)
+		B(iHeadTop, iHead, iLH, iRH, iLF, iRF, iLS, iRS)
+		return points, segments, boxIdx, iHead
 	end
-	return seg
 end
 
 local function shouldShow(player, myTeam)
@@ -155,49 +180,60 @@ local function shouldShow(player, myTeam)
 end
 
 local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
-	local rootScreen = c.root and project(cam, c.root.Position) or nil
-	local headScreen = c.head and project(cam, c.head.Position) or nil
-	if not rootScreen or rootScreen.Z <= 0 then return end
+	local points, segments, boxIdx, iHead = buildBody(c)
+	if #points == 0 then return end
+	local scr = {}
+	for i = 1, #points do
+		local q = project(cam, points[i])
+		scr[i] = (q and q.Z > 0) and Vector2.new(q.X, q.Y) or nil
+	end
 
-	local topY = headScreen and headScreen.Y - 8 or rootScreen.Y - 42
-	local bottomY = rootScreen.Y + 26
-	local hpx = math.clamp(bottomY - topY, math.clamp(500 / math.max(dist, 8), 12, 32), 150)
-	local wpx = math.clamp(hpx * 0.42, 10, 68)
-	local cx = headScreen and (headScreen.X + rootScreen.X) / 2 or rootScreen.X
-	local minX, maxX = cx - wpx / 2, cx + wpx / 2
-	local minY, maxY = topY, topY + hpx
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	for _, i in boxIdx do
+		local p = scr[i]
+		if p then
+			minX = math.min(minX, p.X); maxX = math.max(maxX, p.X)
+			minY = math.min(minY, p.Y); maxY = math.max(maxY, p.Y)
+		end
+	end
+	if minX == math.huge then return end
+	local pad = math.clamp((maxY - minY) * 0.06, 2, 8)
+	minX, maxX = minX - pad, maxX + pad
+	minY, maxY = minY - pad, maxY + pad
+	local w, h = math.max(6, maxX - minX), math.max(10, maxY - minY)
 
-	set(e.box, "Visible", true); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(wpx, hpx)); set(e.box, "Color", col)
+	set(e.box, "Visible", true); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
 
-	local hr = math.clamp(420 / math.max(dist, 8), 3, 10)
-	if headScreen and headScreen.Z > 0 then
-		set(e.head, "Visible", true); set(e.head, "Position", Vector2.new(headScreen.X, headScreen.Y)); set(e.head, "Radius", hr); set(e.head, "Color", col)
+	local hc = iHead and scr[iHead] or nil
+	if hc and c.head then
+		local q2 = project(cam, c.head.Position + Vector3.new(c.head.Size.X / 2, 0, 0))
+		local r = q2 and math.abs(q2.X - hc.X) * 1.05 or 5
+		r = math.clamp(r, 4, 14)
+		set(e.head, "Visible", true); set(e.head, "Position", hc); set(e.head, "Radius", r); set(e.head, "Color", col)
 	else
 		hide(e.head)
 	end
 
-	local seg = skeletonWorld(c)
-	for i = 1, #seg do
+	for i = 1, #segments do
 		local l = e.bones[i]
-		local a, b = project(cam, seg[i][1]), project(cam, seg[i][2])
-		if l and a and b and a.Z > 0 and b.Z > 0 then
+		local a, b = scr[segments[i][1]], scr[segments[i][2]]
+		if l and a and b then
 			set(l, "Visible", true); set(l, "Color", col)
-			set(l, "From", Vector2.new(a.X, a.Y)); set(l, "To", Vector2.new(b.X, b.Y))
+			set(l, "From", a); set(l, "To", b)
 		else
 			hide(l)
 		end
 	end
-	for i = #seg + 1, MAX_BONES do hide(e.bones[i]) end
+	for i = #segments + 1, MAX_BONES do hide(e.bones[i]) end
 
-	local barY = math.min(vp.Y - 5, maxY + 2)
+	local barY = math.min(vp.Y - 5, maxY + 3)
 	local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-	set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX, barY)); set(e.hpBack, "Size", Vector2.new(wpx, 3))
-	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(math.max(2, wpx * hp), 3)); set(e.hpFill, "Color", col)
+	set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX, barY)); set(e.hpBack, "Size", Vector2.new(w, 3))
+	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(math.max(2, w * hp), 3)); set(e.hpFill, "Color", col)
 
-	set(e.name, "Visible", true); set(e.name, "Position", Vector2.new(minX, math.max(0, minY - 15))); set(e.name, "Color", col)
-	setText(e.name, player and (player.DisplayName ~= "" and player.DisplayName or player.Name) or "")
-	set(e.dist, "Visible", true); set(e.dist, "Position", Vector2.new(maxX - 48, math.max(0, minY - 15))); set(e.dist, "Color", col)
-	setText(e.dist, math.floor(dist + 0.5) .. "m")
+	local name = player and (player.DisplayName ~= "" and player.DisplayName or player.Name) or "?"
+	set(e.label, "Visible", true); set(e.label, "Position", Vector2.new(minX, math.max(0, minY - 16))); set(e.label, "Color", col)
+	setText(e.label, name .. "  [" .. math.floor(dist + 0.5) .. "m]")
 end
 
 local function updateEsp()
