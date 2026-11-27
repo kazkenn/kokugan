@@ -255,8 +255,9 @@ local function shouldShow(player, myTeam)
 	return true
 end
 
-local function drawBones(e, segments, col)
+local function drawBones(e, segments, col, thickness)
 	local drawn = 0
+	local outlineThickness = thickness * 2.2
 	for i = 1, math.min(#segments, MAX_BONES) do
 		local a, b = segments[i][1], segments[i][2]
 		if a and b then
@@ -264,14 +265,14 @@ local function drawBones(e, segments, col)
 			local o, l = e.boneOutline[drawn], e.bones[drawn]
 			if o then
 				if STATE.outline then
-					set(o, "Visible", true); set(o, "Color", BLACK)
+					set(o, "Visible", true); set(o, "Color", BLACK); set(o, "Thickness", outlineThickness)
 					set(o, "From", a); set(o, "To", b)
 				else
 					hide(o)
 				end
 			end
 			if l then
-				set(l, "Visible", true); set(l, "Color", col)
+				set(l, "Visible", true); set(l, "Color", col); set(l, "Thickness", thickness)
 				set(l, "From", a); set(l, "To", b)
 			end
 		end
@@ -282,43 +283,34 @@ end
 local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 	local minX, minY, maxX, maxY = worldBounds(cam, c.parts, vp)
 	if not minX then return end
+	local w, h = maxX - minX, maxY - minY
+	if w < 0.5 or h < 0.5 then return end
 
-	-- Cap the size by distance so far ESP never grow.
-	local oldW, oldH = math.max(maxX - minX, 1), math.max(maxY - minY, 1)
-	local maxH = math.clamp(2.8 * vp.Y / math.max(dist, 10), 7, vp.Y * 0.7)
-	local maxW = maxH * 0.55
-	local sx, sy = 1, 1
-	if oldH > maxH then sy = maxH / oldH end
-	if oldW * sx > maxW then sx = maxW / oldW end
-	local cx0, cy0 = (minX + maxX) / 2, (minY + maxY) / 2
-	local function T(v)
-		if not v then return nil end
-		return Vector2.new(cx0 + (v.X - cx0) * sx, cy0 + (v.Y - cy0) * sy)
-	end
-	minX = cx0 + (minX - cx0) * sx; maxX = cx0 + (maxX - cx0) * sx
-	minY = cy0 + (minY - cy0) * sy; maxY = cy0 + (maxY - cy0) * sy
-	local w, h = math.max(2, maxX - minX), math.max(3, maxY - minY)
+	-- No size cap: world-space projection alone drives the scale, so distance shrinks everything.
+	local boxThickness = math.clamp(h * 0.02, 0.5, 2.2)
+	local boneThickness = math.clamp(h * 0.018, 0.5, 2.2)
 
-	set(e.box, "Visible", true); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
+	set(e.box, "Visible", true); set(e.box, "Thickness", boxThickness); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
 	if STATE.outline then
-		set(e.boxOutline, "Visible", true); set(e.boxOutline, "Position", Vector2.new(minX, minY)); set(e.boxOutline, "Size", Vector2.new(w, h))
+		set(e.boxOutline, "Visible", true); set(e.boxOutline, "Thickness", boxThickness * 2.2); set(e.boxOutline, "Position", Vector2.new(minX, minY)); set(e.boxOutline, "Size", Vector2.new(w, h))
 	else
 		hide(e.boxOutline)
 	end
 
 	local hc = nil
-	local headRadius = 2
+	local headRadius = 0
 	if c.head then
 		local q = project(cam, c.head.Position)
-		if q and q.Z > 0 then hc = T(Vector2.new(q.X, q.Y)) end
+		if q and q.Z > 0 then hc = Vector2.new(q.X, q.Y) end
 		local q2 = project(cam, c.head.Position + Vector3.new(c.head.Size.X / 2, 0, 0))
-		if hc and q2 then headRadius = math.abs(q2.X - q.X) * sx end
-		headRadius = math.clamp(headRadius, 2, math.min(12, math.max(3, maxH * 0.18)))
+		if hc and q2 then headRadius = math.abs(q2.X - q.X) end
+		headRadius = math.clamp(headRadius, 0.5, math.max(1, h * 0.22))
 	end
 	if hc then
-		set(e.head, "Visible", true); set(e.head, "Position", hc); set(e.head, "Radius", headRadius); set(e.head, "Color", col)
+		local headThickness = math.clamp(headRadius * 0.22, 0.5, 2)
+		set(e.head, "Visible", true); set(e.head, "Thickness", headThickness); set(e.head, "Position", hc); set(e.head, "Radius", headRadius); set(e.head, "Color", col)
 		if STATE.outline then
-			set(e.headOutline, "Visible", true); set(e.headOutline, "Position", hc); set(e.headOutline, "Radius", headRadius)
+			set(e.headOutline, "Visible", true); set(e.headOutline, "Thickness", headThickness * 2.2); set(e.headOutline, "Position", hc); set(e.headOutline, "Radius", headRadius)
 		else
 			hide(e.headOutline)
 		end
@@ -332,25 +324,28 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 		for i = 1, #bones do
 			local a = project(cam, bones[i][1]); local b = project(cam, bones[i][2])
 			if a and b and a.Z > 0 and b.Z > 0 then
-				screenSeg[#screenSeg + 1] = {T(Vector2.new(a.X, a.Y)), T(Vector2.new(b.X, b.Y))}
+				screenSeg[#screenSeg + 1] = {Vector2.new(a.X, a.Y), Vector2.new(b.X, b.Y)}
 			end
 		end
 	end
 	if #screenSeg < 6 then screenSeg = stickSegments(minX, minY, maxX, maxY, hc) end
-	drawBones(e, screenSeg, col)
+	drawBones(e, screenSeg, col, boneThickness)
 
-	local barY = math.min(vp.Y - 5, maxY + 3)
+	local barH = math.clamp(h * 0.045, 0.8, 5)
+	local border = math.max(0.5, barH * 0.4)
+	local barY = math.min(vp.Y - 2, maxY + barH)
 	local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
 	if STATE.outline then
-		set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - 2, barY - 2)); set(e.hpBack, "Size", Vector2.new(w + 4, 7))
+		set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - border, barY - border)); set(e.hpBack, "Size", Vector2.new(w + border * 2, barH + border * 2))
 	else
-		set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - 1, barY - 1)); set(e.hpBack, "Size", Vector2.new(w + 2, 6))
+		set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - border * 0.5, barY - border * 0.5)); set(e.hpBack, "Size", Vector2.new(w + border, barH + border))
 	end
-	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(math.max(1, w * hp), 4)); set(e.hpFill, "Color", col)
+	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(w * hp, barH)); set(e.hpFill, "Color", col)
 
 	local name = player and (player.DisplayName ~= "" and player.DisplayName or player.Name) or "?"
-	set(e.label, "Visible", true); set(e.label, "Position", Vector2.new(minX, math.max(0, minY - 16))); set(e.label, "Color", col)
-	set(e.label, "Size", math.clamp(math.floor(h * 0.20), 7, 12))
+	local labelSize = math.clamp(h * 0.16, 3, 14)
+	set(e.label, "Visible", true); set(e.label, "Position", Vector2.new(minX, math.max(0, minY - labelSize - 2))); set(e.label, "Color", col)
+	set(e.label, "Size", labelSize)
 	set(e.label, "Outline", STATE.outline)
 	setText(e.label, name .. "  [" .. math.floor(dist + 0.5) .. "m]")
 end
