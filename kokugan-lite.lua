@@ -13,12 +13,13 @@ local lp = Players.LocalPlayer
 
 local TEAM_COLOR = Color3.fromRGB(40, 255, 110)
 local ENEMY_COLOR = Color3.fromRGB(255, 45, 45)
+local WALL_COLOR = Color3.fromRGB(255, 165, 0)
 local CROSS_COLOR = Color3.fromRGB(120, 220, 255)
 local BLACK = Color3.fromRGB(0, 0, 0)
 local AIM_FOV = 35
 local MAX_DISTANCE = 350
-local MAX_DRAWN = 8
-local MAX_BONES = 20
+local MAX_DRAWN = 6
+local MAX_BONES = 22
 local CROSS_RADIUS = 16
 local CROSS_THICKNESS = 1
 
@@ -116,7 +117,7 @@ local SKIP = {Hat = true, Hair = true, Accessory = true, Cape = true, Backpack =
 local function cacheParts(e, char, humanoid)
 	if e.charRef == char and e.humanRef == humanoid and e.cache then return e.cache end
 	e.charRef, e.humanRef = char, humanoid
-	local c = {map = {}, parts = {}}
+	local c = {char = char, map = {}, parts = {}}
 	local seen = {}
 	local function add(name)
 		local p = char:FindFirstChild(name)
@@ -158,21 +159,19 @@ local function cacheParts(e, char, humanoid)
 	return c
 end
 
+-- Four screen-facing corners per part: half the projections of a full 3D box, same visual bounds.
 local function corners(p)
 	local cf, s = p.CFrame, p.Size
-	local hx, hy, hz = s.X / 2, s.Y / 2, s.Z / 2
-	local out = {}
-	for sx = -1, 1, 2 do
-		for sy = -1, 1, 2 do
-			for sz = -1, 1, 2 do
-				out[#out + 1] = cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz * hz))
-			end
-		end
-	end
-	return out
+	local hx, hy = s.X / 2, s.Y / 2
+	return {
+		cf:PointToWorldSpace(Vector3.new(-hx, -hy, 0)),
+		cf:PointToWorldSpace(Vector3.new(-hx, hy, 0)),
+		cf:PointToWorldSpace(Vector3.new(hx, -hy, 0)),
+		cf:PointToWorldSpace(Vector3.new(hx, hy, 0)),
+	}
 end
 
--- Exact screen bounds from the projected corners of every body part.
+-- Screen bounds from the projected corners of every body part.
 local function worldBounds(cam, parts, vp)
 	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
 	local limitX, limitY = vp.X * 4, vp.Y * 4
@@ -203,10 +202,10 @@ local function headCircle(cam, head, vp)
 	end
 	if minX == math.huge then return nil, 0 end
 	local rx, ry = (maxX - minX) / 2, (maxY - minY) / 2
-	return Vector2.new((minX + maxX) / 2, (minY + maxY) / 2), math.max(0.5, math.min(rx, ry))
+	return Vector2.new((minX + maxX) / 2, (minY + maxY) / 2), math.max(0.25, math.min(rx, ry))
 end
 
--- One stick inside every body part, along its longest local axis.
+-- Fallback axis for unusual rigs.
 local function axisEnds(p)
 	local cf, s = p.CFrame, p.Size
 	if s.Y >= s.X and s.Y >= s.Z then
@@ -217,13 +216,58 @@ local function axisEnds(p)
 	return cf:PointToWorldSpace(Vector3.new(0, 0, s.Z / 2)), cf:PointToWorldSpace(Vector3.new(0, 0, -s.Z / 2))
 end
 
-local function partSticks(cam, c)
+-- Connected skeleton: every part shares its end point with the next part.
+local function weldedSegments(c)
 	local seg = {}
-	for _, p in c.parts do
-		local a, b = axisEnds(p)
-		local qa, qb = project(cam, a), project(cam, b)
-		if qa and qb and qa.Z > 0 and qb.Z > 0 and math.abs(qa.X - qb.X) + math.abs(qa.Y - qb.Y) > 0.5 and #seg < MAX_BONES then
-			seg[#seg + 1] = {Vector2.new(qa.X, qa.Y), Vector2.new(qb.X, qb.Y)}
+	local function add(a, b)
+		if a and b and (a - b).Magnitude > 0.05 and #seg < MAX_BONES then seg[#seg + 1] = {a, b} end
+	end
+	local function P(n) local p = c.map[n]; return p and p.Position or nil end
+	local h = c.head
+	if c.r15 then
+		local ut, lt = c.map.UpperTorso, c.map.LowerTorso
+		local neck, chest, hips = top(ut), bot(ut), bot(lt)
+		add(top(h), bot(h)); add(bot(h), neck); add(neck, chest); add(chest, hips)
+		for _, side in ipairs({"Left", "Right"}) do
+			local ua, la = c.map[side .. "UpperArm"], c.map[side .. "LowerArm"]
+			local shoulder, elbow, wrist = top(ua), bot(ua), bot(la)
+			add(chest, shoulder); add(shoulder, elbow); add(elbow, wrist); add(wrist, P(side .. "Hand"))
+			local ul, ll = c.map[side .. "UpperLeg"], c.map[side .. "LowerLeg"]
+			local hip, knee, ankle = top(ul), bot(ul), bot(ll)
+			add(hips, hip); add(hip, knee); add(knee, ankle); add(ankle, P(side .. "Foot"))
+		end
+	else
+		local t = c.map.Torso or c.map.UpperTorso
+		local neck, bottom = top(t), bot(t)
+		add(top(h), bot(h)); add(bot(h), neck); add(neck, bottom)
+		for _, side in ipairs({"Left", "Right"}) do
+			local arm = c.map[side .. "Arm"]
+			local shoulder, elbow, hand = top(arm), arm.Position, bot(arm)
+			add(neck, shoulder); add(shoulder, elbow); add(elbow, hand)
+			local leg = c.map[side .. "Leg"]
+			local hip, knee, foot = top(leg), leg.Position, bot(leg)
+			add(bottom, hip); add(hip, knee); add(knee, foot)
+		end
+	end
+	return seg
+end
+
+local function skeletonScreen(cam, c)
+	local world = weldedSegments(c)
+	local seg = {}
+	for i = 1, #world do
+		local a, b = project(cam, world[i][1]), project(cam, world[i][2])
+		if a and b and a.Z > 0 and b.Z > 0 then
+			seg[#seg + 1] = {Vector2.new(a.X, a.Y), Vector2.new(b.X, b.Y)}
+		end
+	end
+	if #seg < 6 then
+		for _, p in c.parts do
+			local a, b = axisEnds(p)
+			local qa, qb = project(cam, a), project(cam, b)
+			if qa and qb and qa.Z > 0 and qb.Z > 0 and #seg < MAX_BONES then
+				seg[#seg + 1] = {Vector2.new(qa.X, qa.Y), Vector2.new(qb.X, qb.Y)}
+			end
 		end
 	end
 	return seg
@@ -233,6 +277,24 @@ local function shouldShow(player, myTeam)
 	local same = myTeam ~= nil and player.Team == myTeam
 	if STATE.mode == "Enemies" then return not same end
 	if STATE.mode == "Team" then return same end
+	return true
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+local function isBehindSurface(cam, c, myChar)
+	local target = c.head or c.root
+	if not target then return false end
+	local origin = cam.CFrame.Position
+	local delta = target.Position - origin
+	local distance = delta.Magnitude
+	if distance < 2 then return false end
+	rayParams.FilterDescendantsInstances = myChar and {myChar, c.char} or {c.char}
+	local ok, result = pcall(function()
+		return workspace:Raycast(origin, delta.Unit * distance, rayParams)
+	end)
+	if not ok or not result or not result.Instance then return false end
+	if c.char and result.Instance:FindFirstAncestorOfClass("Model") == c.char then return false end
 	return true
 end
 
@@ -268,8 +330,8 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 	if w < 0.5 or h < 0.5 then return end
 
 	-- No size cap: world-space projection alone drives the scale, so distance shrinks everything.
-	local boxThickness = math.clamp(h * 0.02, 0.5, 2.2)
-	local boneThickness = math.clamp(h * 0.018, 0.5, 2.2)
+	local boxThickness = math.clamp(h * 0.02, 0.25, 2.2)
+	local boneThickness = math.clamp(h * 0.018, 0.25, 2.2)
 
 	set(e.box, "Visible", true); set(e.box, "Thickness", boxThickness); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
 	if STATE.outline then
@@ -284,7 +346,7 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 		headRadius = math.min(headRadius, 24)
 	end
 	if hc then
-		local headThickness = math.clamp(headRadius * 0.22, 0.5, 2)
+		local headThickness = math.clamp(headRadius * 0.22, 0.25, 2)
 		set(e.head, "Visible", true); set(e.head, "Thickness", headThickness); set(e.head, "Position", hc); set(e.head, "Radius", headRadius); set(e.head, "Color", col)
 		if STATE.outline then
 			set(e.headOutline, "Visible", true); set(e.headOutline, "Thickness", headThickness * 2.2); set(e.headOutline, "Position", hc); set(e.headOutline, "Radius", headRadius)
@@ -295,10 +357,10 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 		hide(e.head); hide(e.headOutline)
 	end
 
-	drawBones(e, partSticks(cam, c), col, boneThickness)
+	drawBones(e, skeletonScreen(cam, c), col, boneThickness)
 
-	local barH = math.clamp(h * 0.045, 0.8, 5)
-	local border = math.max(0.5, barH * 0.4)
+	local barH = math.clamp(h * 0.045, 0.4, 5)
+	local border = math.max(0.25, barH * 0.4)
 	local barY = math.min(vp.Y - 2, maxY + barH)
 	local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
 	if STATE.outline then
@@ -309,7 +371,7 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(w * hp, barH)); set(e.hpFill, "Color", col)
 
 	local name = player and (player.DisplayName ~= "" and player.DisplayName or player.Name) or "?"
-	local labelSize = math.clamp(h * 0.16, 3, 14)
+	local labelSize = math.clamp(h * 0.16, 2, 14)
 	set(e.label, "Visible", true); set(e.label, "Position", Vector2.new(minX, math.max(0, minY - labelSize - 2))); set(e.label, "Color", col)
 	set(e.label, "Size", labelSize)
 	set(e.label, "Outline", STATE.outline)
@@ -349,7 +411,9 @@ local function updateEsp()
 	for i = 1, math.min(#list, MAX_DRAWN) do
 		local item = list[i]
 		local isTeam = myTeam ~= nil and item[1].Team == myTeam
-		pcall(paintEsp, getEntry(entries, item[1]), cam, item[1], item[2], item[3], isTeam and TEAM_COLOR or ENEMY_COLOR, item[4], vp)
+		local color = isTeam and TEAM_COLOR or ENEMY_COLOR
+		if not isTeam and isBehindSurface(cam, item[3], myChar) then color = WALL_COLOR end
+		pcall(paintEsp, getEntry(entries, item[1]), cam, item[1], item[2], item[3], color, item[4], vp)
 	end
 	for p, e in entries do
 		if not alive[p] then destroyEntry(e); entries[p] = nil end
@@ -464,7 +528,7 @@ local espTick, warned = 0, false
 local espConn, crossConn, aimConn
 espConn = RunService.RenderStepped:Connect(function()
 	espTick = espTick + 1
-	if espTick % 2 ~= 0 then return end
+	if espTick % 3 ~= 0 then return end
 	local ok, err = pcall(updateEsp)
 	if not ok and not warned then
 		warned = true
