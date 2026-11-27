@@ -66,6 +66,55 @@ local function notify(message, duration, withIcon)
 	end
 end
 
+local function fetchImage(url)
+	local ok, body = pcall(function() return game:HttpGet(url, true) end)
+	if ok and type(body) == "string" and #body > 1000 then return body end
+	local ok2, res = pcall(function() return request({Url = url, Method = "GET"}) end)
+	if ok2 and res and type(res.Body) == "string" and #res.Body > 1000 then return res.Body end
+	return nil
+end
+
+-- Short Roblox-GUI fallback so the brand and image appear even if Drawing overlays fail.
+local fallbackGui
+local function showFallbackUi()
+	pcall(function()
+		fallbackGui = Instance.new("ScreenGui")
+		fallbackGui.Name = "KokuganBrand"
+		fallbackGui.ResetOnSpawn = false
+		fallbackGui.IgnoreGuiInset = true
+		fallbackGui.DisplayOrder = 200
+		fallbackGui.Parent = lp and lp:FindFirstChild("PlayerGui") or game:GetService("CoreGui")
+
+		local holder = Instance.new("Frame", fallbackGui)
+		holder.Size = UDim2.fromOffset(330, 92)
+		holder.Position = UDim2.fromOffset(12, 12)
+		holder.BackgroundTransparency = 1
+		holder.BorderSizePixel = 0
+
+		local image = Instance.new("ImageLabel", holder)
+		image.Size = UDim2.fromOffset(70, 76)
+		image.Position = UDim2.fromOffset(0, 0)
+		image.BackgroundTransparency = 1
+		image.BorderSizePixel = 0
+		image.ScaleType = Enum.ScaleType.Fit
+		pcall(function() image.Image = IMAGE_URL end)
+
+		local text = Instance.new("TextLabel", holder)
+		text.Size = UDim2.fromOffset(250, 60)
+		text.Position = UDim2.fromOffset(80, 14)
+		text.BackgroundTransparency = 1
+		text.BorderSizePixel = 0
+		text.Font = Enum.Font.GothamBold
+		text.TextSize = 16
+		text.TextColor3 = CROSS_COLOR
+		text.TextXAlignment = Enum.TextXAlignment.Left
+		text.Text = "67 LARP CLIENT\nmade by hawi"
+
+		later(function() if fallbackGui then fallbackGui:Destroy() end end, 6)
+	end)
+end
+showFallbackUi()
+
 if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
 	notify("DRAWING API UNAVAILABLE", 5, true)
 	return
@@ -431,11 +480,31 @@ local function applyAim()
 	end
 end
 
+-- Persistent brand image, drawn from the attached file bytes.
+local logo = newDraw("Image")
+local logoData = fetchImage(IMAGE_URL)
+if logoData then set(logo, "Data", logoData) end
+set(logo, "Position", Vector2.new(12, 12))
+set(logo, "Size", Vector2.new(70, 76))
+set(logo, "Color", Color3.fromRGB(255, 255, 255))
+set(logo, "Transparency", 0)
+set(logo, "ZIndex", 40)
+set(logo, "Visible", true)
+
+local logoLabel = newDraw("Text")
+set(logoLabel, "Text", "67 LARP CLIENT // made by hawi")
+set(logoLabel, "Size", 14)
+set(logoLabel, "Color", CROSS_COLOR)
+set(logoLabel, "Transparency", 0)
+set(logoLabel, "Position", Vector2.new(90, 20))
+set(logoLabel, "ZIndex", 41)
+set(logoLabel, "Visible", true)
+
 -- Temporary proof-of-load text, then the requested notification with image.
 local camNow = workspace.CurrentCamera
 local vpNow = camNow and camNow.ViewportSize or Vector2.new(1920, 1080)
 local bootText = newDraw("Text")
-set(bootText, "Text", "67 LARP CLIENT")
+set(bootText, "Text", "67 LARP CLIENT // made by hawi")
 set(bootText, "Size", 22)
 set(bootText, "Color", CROSS_COLOR)
 set(bootText, "Transparency", 0)
@@ -444,7 +513,8 @@ set(bootText, "Position", Vector2.new(vpNow.X / 2, 70))
 set(bootText, "ZIndex", 60)
 set(bootText, "Visible", true)
 later(function() remove(bootText) end, 3)
-notify("67 LARP CLIENT // ESP + AIMBOT", 5, true)
+notify("made by hawi", 5, true)
+warn("67 LARP CLIENT loaded")
 
 -- F1 / F2 / F3 + hold middle mouse.
 local inputConn = UIS.InputBegan:Connect(function(input, chatting)
@@ -511,6 +581,9 @@ G._KokuganLite.stop = function()
 	for _, l in crossLines do remove(l) end
 	remove(crossDot)
 	remove(bootText)
+	remove(logo)
+	remove(logoLabel)
+	if fallbackGui then pcall(function() fallbackGui:Destroy() end) end
 	clearTable(entries)
 	G._KokuganLite = nil
 end
