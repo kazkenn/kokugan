@@ -37443,11 +37443,11 @@ new(800,600)_setFabPos(vp.X/2,0)if cam then cam:GetPropertyChangedSignal(
 'ViewportSize'):Connect(function()_setFabPos(_fabX,0)end)end end)local _fabIcon=
 createInstance('ImageLabel',{Parent=_fab,BackgroundTransparency=1,AnchorPoint=
 Vector2.new(0,0.5),Position=UDim2.new(0,11,0.5,0),Size=UDim2.new(0,18,0,18),
-Image='rbxassetid://137047199953006',ImageColor3=Color3.fromRGB(255,255,255),
+Image='rbxassetid://137047199953006',ImageColor3=Color3.fromRGB(255,80,80),
 ScaleType=Enum.ScaleType.Fit,ZIndex=201})do local label=createInstance(
 'TextLabel',{Parent=_fab,BackgroundTransparency=1,AnchorPoint=Vector2.new(0,0.5)
 ,Position=UDim2.new(0,35,0.5,0),Size=UDim2.new(1,-46,1,0),Font=Enum.Font.
-GothamBold,TextSize=13,Text='Kokugan',TextColor3=Color3.fromRGB(255,255,255),
+GothamBold,TextSize=13,Text='Kokugan',TextColor3=Color3.fromRGB(255,80,80),
 TextXAlignment=Enum.TextXAlignment.Left,ZIndex=201})_fabIcon:
 GetPropertyChangedSignal('ImageColor3'):Connect(function()label.TextColor3=
 _fabIcon.ImageColor3 end)end do local _fabBtn=createInstance('TextButton',{
@@ -37490,7 +37490,7 @@ Color3.fromRGB(24,24,28)),ColorSequenceKeypoint.new(1,Color3.fromRGB(18,18,22))}
 do local _homeWash=nil end _nvL._fabOpenUI=function()if _G._nvDiscordHoldUi then
 return end if _nvL.isOpen then _nvL.isOpen=false if _G._nv_setWrapVisible then
 _G._nv_setWrapVisible(false)end if _G._nv_playOpenSound then pcall(_G.
-_nv_playOpenSound,true)end _fabIcon.ImageColor3=Color3.fromRGB(255,255,255)else
+_nv_playOpenSound,true)end _fabIcon.ImageColor3=Color3.fromRGB(255,80,80)else
 _nvL.isOpen=true if _G._nv_setWrapVisible then _G._nv_setWrapVisible(true)end if
 _G._nv_playOpenSound then pcall(_G._nv_playOpenSound)end _fabIcon.ImageColor3=C.
 ACCENT end end local musicCoverActive=false local musicIslandCover=
@@ -37541,7 +37541,7 @@ _closeIco,T_FAST,{ImageColor3=C.DANGER})end)_closeBtn.MouseLeave:Connect(
 function()tw(_closeBtn,T_FAST,{BackgroundColor3=C.BG})tw(_nvL._closeIco,T_FAST,{
 ImageColor3=C.DIM})end)_closeBtn.MouseButton1Click:Connect(function()_nvL.isOpen
 =false if _G._nv_setWrapVisible then _G._nv_setWrapVisible(false)end if
-_isMobile then _fabIcon.ImageColor3=Color3.fromRGB(255,255,255)end end)local
+_isMobile then _fabIcon.ImageColor3=Color3.fromRGB(255,80,80)end end)local
 contentArea=createInstance('Frame',{Name='ContentArea',BackgroundTransparency=1,
 Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,1,0),ClipsDescendants=true,ZIndex
 =21})local contentFrames={}local builders={}local _globalBg=createInstance(
@@ -37735,12 +37735,12 @@ _nv_playOpenSound then pcall(_G._nv_playOpenSound)end if _isMobile then _fabIcon
 .ImageColor3=C.ACCENT end else _nvL.isOpen=false if _G._nv_setWrapVisible then
 _G._nv_setWrapVisible(false)end if _G._nv_playOpenSound then pcall(_G.
 _nv_playOpenSound,true)end if _isMobile then _fabIcon.ImageColor3=Color3.
-fromRGB(255,255,255)end _G._nv_openHint()end elseif input_obj.KeyCode==Enum.
+fromRGB(255,80,80)end _G._nv_openHint()end elseif input_obj.KeyCode==Enum.
 KeyCode.Escape and _nvL.isOpen then if _G._nv_collapsePill and _G.
 _nv_collapsePill()then return end if(homeOverlay and homeOverlay.Visible)then if
 (homeOverlay and homeOverlay.Visible)then _nvL.closeHomeOverlay()end else _nvL.
 isOpen=false if _G._nv_setWrapVisible then _G._nv_setWrapVisible(false)end if
-_isMobile then _fabIcon.ImageColor3=Color3.fromRGB(255,255,255)end _G.
+_isMobile then _fabIcon.ImageColor3=Color3.fromRGB(255,80,80)end _G.
 _nv_openHint()end end end)do end local function saveBinds()pcall(function()local
 hs=game:GetService('HttpService')if not isfolder('Kokugan')then makefolder(
 'Kokugan')end writefile('Kokugan/binds.json',hs:JSONEncode(_nvL._nv_binds))end)
@@ -37989,7 +37989,7 @@ Image=art.Image else setActive(false)end end end)switch:SetAttribute('Immersive'
 Connect(function()changed:Disconnect()end)end function _G._nv_makeRfEdgeFade(
 parent,opts)if not parent then return end opts=opts or{}local fade=
 createInstance('Frame',{Name=opts.name or'EdgeFade',BackgroundColor3=Color3.
-fromRGB(255,255,255),BackgroundTransparency=(opts.shown==false)and 1 or 0,
+fromRGB(255,80,80),BackgroundTransparency=(opts.shown==false)and 1 or 0,
 BorderSizePixel=0,Active=false})pcall(function()fade.Interactable=false end)fade
 .ZIndex=opts.zIndex or 45 fade.AnchorPoint=opts.anchor or Vector2.new(1,1)fade.
 Position=opts.position or UDim2.fromScale(1,1)fade.Size=opts.size or UDim2.new(1
