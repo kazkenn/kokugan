@@ -33,8 +33,9 @@ local state = {
 	textSize = 12,
 	enemyIndex = 1,
 	teamIndex = 4,
+	aimEnabled = false,
+	aimFov = 35,
 }
-local STEP = 1 / 20
 
 if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
 	pcall(function()
@@ -71,6 +72,8 @@ local entries = {}
 local uiObjects = {}
 local buttons = {}
 local guiVisible = true
+local currentEnemyColor = enemyColor()
+local currentTeamColor = teamColor()
 local refreshGui = function() end
 local setGuiVisible = function() end
 
@@ -210,7 +213,7 @@ local function update()
 	local myHumanoid = myChar and myChar:FindFirstChildOfClass("Humanoid") or nil
 	local myRoot = rootOf(myChar, myHumanoid)
 	local myTeam = lp and lp.Team or nil
-	local eColor, tColor = enemyColor(), teamColor()
+	local eColor, tColor = currentEnemyColor, currentTeamColor
 	local a = alphaValue()
 	local alive = {}
 
@@ -295,6 +298,44 @@ local function update()
 	end
 end
 
+-- ---------- Aimbot ----------
+local function applyAim()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local myTeam = lp and lp.Team or nil
+	local look = cam.CFrame.LookVector
+	local origin = cam.CFrame.Position
+	local best, bestAngle = nil, state.aimFov
+
+	for _, player in Players:GetPlayers() do
+		if player ~= lp then
+			local char = player.Character
+			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+			if char and humanoid and humanoid.Health > 0 then
+				local sameTeam = myTeam ~= nil and player.Team == myTeam
+				local valid = state.mode == "Both"
+					or (state.mode == "Enemies" and not sameTeam)
+					or (state.mode == "Team" and sameTeam)
+				if valid then
+					local head = char:FindFirstChild("Head")
+					if head then
+						local delta = head.Position - origin
+						local dist = delta.Magnitude
+						if dist > 0 then
+							local angle = math.deg(math.acos(math.clamp(delta.Unit:Dot(look), -1, 1)))
+							if angle < bestAngle then bestAngle = angle; best = head end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	if best then
+		cam.CFrame = CFrame.new(cam.CFrame.Position, best.Position)
+	end
+end
+
 -- ---------- Tiny Drawing GUI ----------
 local PANEL_X, PANEL_Y = 12, 12
 local WHITE = Color3.fromRGB(255, 255, 255)
@@ -336,10 +377,10 @@ local function addText(text, x, y, size, color)
 end
 
 -- Opaque shell so the HUD is always visible.
-addRect(PANEL_X, PANEL_Y, 252, 312, BG, true, 1)
-addRect(PANEL_X, PANEL_Y + 24, 252, 288, Color3.fromRGB(20, 14, 17), true, 1)
+addRect(PANEL_X, PANEL_Y, 252, 362, BG, true, 1)
+addRect(PANEL_X, PANEL_Y + 24, 252, 338, Color3.fromRGB(20, 14, 17), true, 1)
 addRect(PANEL_X, PANEL_Y, 252, 24, RED, true, 1)
-addRect(PANEL_X, PANEL_Y, 252, 312, Color3.fromRGB(120, 30, 30), false, 1)
+addRect(PANEL_X, PANEL_Y, 252, 362, Color3.fromRGB(120, 30, 30), false, 1)
 addText("KOKUGAN LITE", PANEL_X + 10, PANEL_Y + 5, 14, WHITE)
 
 local function addButton(id, text, x, y, w, h, action, color)
@@ -360,6 +401,8 @@ end
 local function cycleColor(which)
 	local key = which == "enemy" and "enemyIndex" or "teamIndex"
 	state[key] = state[key] % #PALETTE + 1
+	currentEnemyColor = enemyColor()
+	currentTeamColor = teamColor()
 	refreshGui()
 end
 
@@ -385,6 +428,10 @@ local function resetDefaults()
 	state.textSize = 12
 	state.enemyIndex = 1
 	state.teamIndex = 4
+	state.aimEnabled = false
+	state.aimFov = 35
+	currentEnemyColor = enemyColor()
+	currentTeamColor = teamColor()
 	for _, e in pairs(entries) do destroyEntry(e) end
 	clearTable(entries)
 	refreshGui()
@@ -417,8 +464,14 @@ local textValue = addText("12", PANEL_X + 122, PANEL_Y + 246, 11, WHITE)
 addButton("txdown", "-", PANEL_X + 86, PANEL_Y + 243, 26, 22, function() stepValue("textSize", -1, 9, 16) end)
 addButton("txup", "+", PANEL_X + 164, PANEL_Y + 243, 26, 22, function() stepValue("textSize", 1, 9, 16) end)
 
-addButton("reset", "RESET", PANEL_X + 10, PANEL_Y + 278, 66, 20, resetDefaults, Color3.fromRGB(60, 24, 28))
-addText("RShift GUI   RCtrl ESP", PANEL_X + 84, PANEL_Y + 279, 9, DIM)
+addButton("aim", "", PANEL_X + 10, PANEL_Y + 276, 232, 24, function() state.aimEnabled = not state.aimEnabled refreshGui() end, Color3.fromRGB(70, 20, 24))
+addText("FOV", PANEL_X + 10, PANEL_Y + 308, 11, DIM)
+local fovValue = addText("35", PANEL_X + 122, PANEL_Y + 308, 11, WHITE)
+addButton("fovdown", "-", PANEL_X + 86, PANEL_Y + 305, 26, 22, function() stepValue("aimFov", -5, 10, 120) end)
+addButton("fovup", "+", PANEL_X + 164, PANEL_Y + 305, 26, 22, function() stepValue("aimFov", 5, 10, 120) end)
+
+addButton("reset", "RESET", PANEL_X + 10, PANEL_Y + 338, 66, 20, resetDefaults, Color3.fromRGB(60, 24, 28))
+addText("RShift GUI  RCtrl ESP  RAlt AIM", PANEL_X + 84, PANEL_Y + 339, 9, DIM)
 
 setGuiVisible = function(v)
 	guiVisible = v
@@ -438,6 +491,9 @@ refreshGui = function()
 		elseif b.id == "names" then setText(b.label, "Names   " .. (state.names and "ON" or "OFF"))
 		elseif b.id == "distance" then setText(b.label, "Distance   " .. (state.distance and "ON" or "OFF"))
 		elseif b.id == "health" then setText(b.label, "Health   " .. (state.health and "ON" or "OFF"))
+		elseif b.id == "aim" then
+			setText(b.label, "AIMBOT   " .. (state.aimEnabled and "ON" or "OFF"))
+			if b.bg then pcall(function() b.bg.Color = state.aimEnabled and Color3.fromRGB(120, 30, 34) or Color3.fromRGB(70, 20, 24) end) end
 		elseif b.id == "enemy" then
 			setText(b.label, "")
 			if b.bg then pcall(function() b.bg.Color = enemyColor() end) end
@@ -449,6 +505,7 @@ refreshGui = function()
 	setText(opacityValue, tostring(state.opacity))
 	setText(thickValue, tostring(state.boxThickness))
 	setText(textValue, tostring(state.textSize))
+	setText(fovValue, tostring(state.aimFov))
 	for _, e in pairs(entries) do
 		if e.box then pcall(function() e.box.Thickness = state.boxThickness end) end
 		if e.name then pcall(function() e.name.Size = state.textSize end) end
@@ -458,14 +515,24 @@ end
 refreshGui()
 
 local inputConn
+local lastShift, lastRCtrl, lastRAlt = 0, 0, 0
 inputConn = UIS.InputBegan:Connect(function(input, chatting)
 	if chatting then return end
-	if input.KeyCode == Enum.KeyCode.RightShift then
-		setGuiVisible(not guiVisible)
+	local now = tick()
+	if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.LeftShift then
+		if now - lastShift > 0.25 then lastShift = now; setGuiVisible(not guiVisible) end
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.RightControl then
-		toggleEnabled()
+		if now - lastRCtrl > 0.25 then lastRCtrl = now; toggleEnabled() end
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.RightAlt then
+		if now - lastRAlt > 0.25 then
+			lastRAlt = now
+			state.aimEnabled = not state.aimEnabled
+			refreshGui()
+		end
 		return
 	end
 	if not guiVisible then return end
@@ -480,13 +547,13 @@ inputConn = UIS.InputBegan:Connect(function(input, chatting)
 	end
 end)
 
-local acc = 0
+-- Real-time ESP: follows player position every rendered frame.
 local renderConn
-renderConn = RunService.RenderStepped:Connect(function(dt)
-	acc += dt
-	if acc < STEP then return end
-	acc = 0
-	local ok, err = pcall(update)
+renderConn = RunService.RenderStepped:Connect(function()
+	local ok, err = pcall(function()
+		update()
+		if state.aimEnabled then applyAim() end
+	end)
 	if not ok then
 		warn("Kokugan Lite stopped: " .. tostring(err))
 		pcall(function() renderConn:Disconnect() end)
