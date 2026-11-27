@@ -18,7 +18,7 @@ local BLACK = Color3.fromRGB(0, 0, 0)
 local AIM_FOV = 35
 local MAX_DISTANCE = 350
 local MAX_DRAWN = 8
-local MAX_BONES = 16
+local MAX_BONES = 20
 local CROSS_RADIUS = 16
 local CROSS_THICKNESS = 1
 
@@ -158,94 +158,75 @@ local function cacheParts(e, char, humanoid)
 	return c
 end
 
+local function corners(p)
+	local cf, s = p.CFrame, p.Size
+	local hx, hy, hz = s.X / 2, s.Y / 2, s.Z / 2
+	local out = {}
+	for sx = -1, 1, 2 do
+		for sy = -1, 1, 2 do
+			for sz = -1, 1, 2 do
+				out[#out + 1] = cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz * hz))
+			end
+		end
+	end
+	return out
+end
+
+-- Exact screen bounds from the projected corners of every body part.
 local function worldBounds(cam, parts, vp)
 	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-	local fov = 70
-	pcall(function() fov = cam.Fov or 70 end)
-	local scaleBase = vp.Y / (2 * math.tan(math.rad(fov) / 2))
-	local camPos = cam.CFrame.Position
+	local limitX, limitY = vp.X * 4, vp.Y * 4
 	for _, p in parts do
-		local q = project(cam, p.Position)
-		if q and q.Z > 0 then
-			local d = math.max((camPos - p.Position).Magnitude, 1)
-			local px = scaleBase / d
-			local rx = p.Size.X * 0.5 * px
-			local ry = p.Size.Y * 0.5 * px
-			minX = math.min(minX, q.X - rx); maxX = math.max(maxX, q.X + rx)
-			minY = math.min(minY, q.Y - ry); maxY = math.max(maxY, q.Y + ry)
+		for _, v in corners(p) do
+			local q = project(cam, v)
+			if q and q.Z > 0 and math.abs(q.X) < limitX and math.abs(q.Y) < limitY then
+				minX = math.min(minX, q.X); maxX = math.max(maxX, q.X)
+				minY = math.min(minY, q.Y); maxY = math.max(maxY, q.Y)
+			end
 		end
 	end
 	if minX == math.huge then return nil end
-	return minX, minY, maxX, maxY
+	local pad = math.max(0.5, (maxY - minY) * 0.01)
+	return minX - pad, minY - pad, maxX + pad, maxY + pad
 end
 
-local function buildBones(c)
-	local seg = {}
-	local function add(a, b)
-		if a and b and (a - b).Magnitude > 0.05 and #seg < MAX_BONES then seg[#seg + 1] = {a, b} end
-	end
-	local function P(n) local p = c.map[n]; return p and p.Position or nil end
-	local headBottom = c.head and bot(c.head) or P("Head")
-	if c.r15 then
-		local ut, lt = c.map.UpperTorso, c.map.LowerTorso
-		local neck = top(ut)
-		add(headBottom, neck)
-		add(neck, P("UpperTorso"))
-		add(P("UpperTorso"), P("LowerTorso"))
-		for _, side in ipairs({"Left", "Right"}) do
-			add(P("UpperTorso"), P(side .. "UpperArm"))
-			add(P(side .. "UpperArm"), P(side .. "LowerArm"))
-			add(P(side .. "LowerArm"), P(side .. "Hand"))
-			add(P("LowerTorso"), P(side .. "UpperLeg"))
-			add(P(side .. "UpperLeg"), P(side .. "LowerLeg"))
-			add(P(side .. "LowerLeg"), P(side .. "Foot"))
+-- Circle from the real projected head box, using the smaller radius so it never looks oversized.
+local function headCircle(cam, head, vp)
+	if not head then return nil, 0 end
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	for _, v in corners(head) do
+		local q = project(cam, v)
+		if q and q.Z > 0 then
+			minX = math.min(minX, q.X); maxX = math.max(maxX, q.X)
+			minY = math.min(minY, q.Y); maxY = math.max(maxY, q.Y)
 		end
-	else
-		local t = c.map.Torso or c.map.UpperTorso
-		local neck, bottom = top(t), bot(t)
-		local torso = P("Torso") or P("UpperTorso")
-		add(headBottom, neck)
-		add(neck, torso)
-		for _, side in ipairs({"Left", "Right"}) do
-			local arm = c.map[side .. "Arm"]
-			if arm then
-				add(torso, top(arm)); add(top(arm), arm.Position); add(arm.Position, bot(arm))
-			end
-			local leg = c.map[side .. "Leg"]
-			if leg then
-				add(bottom, top(leg)); add(top(leg), leg.Position); add(leg.Position, bot(leg))
-			end
+	end
+	if minX == math.huge then return nil, 0 end
+	local rx, ry = (maxX - minX) / 2, (maxY - minY) / 2
+	return Vector2.new((minX + maxX) / 2, (minY + maxY) / 2), math.max(0.5, math.min(rx, ry))
+end
+
+-- One stick inside every body part, along its longest local axis.
+local function axisEnds(p)
+	local cf, s = p.CFrame, p.Size
+	if s.Y >= s.X and s.Y >= s.Z then
+		return cf:PointToWorldSpace(Vector3.new(0, s.Y / 2, 0)), cf:PointToWorldSpace(Vector3.new(0, -s.Y / 2, 0))
+	elseif s.X >= s.Z then
+		return cf:PointToWorldSpace(Vector3.new(s.X / 2, 0, 0)), cf:PointToWorldSpace(Vector3.new(-s.X / 2, 0, 0))
+	end
+	return cf:PointToWorldSpace(Vector3.new(0, 0, s.Z / 2)), cf:PointToWorldSpace(Vector3.new(0, 0, -s.Z / 2))
+end
+
+local function partSticks(cam, c)
+	local seg = {}
+	for _, p in c.parts do
+		local a, b = axisEnds(p)
+		local qa, qb = project(cam, a), project(cam, b)
+		if qa and qb and qa.Z > 0 and qb.Z > 0 and math.abs(qa.X - qb.X) + math.abs(qa.Y - qb.Y) > 0.5 and #seg < MAX_BONES then
+			seg[#seg + 1] = {Vector2.new(qa.X, qa.Y), Vector2.new(qb.X, qb.Y)}
 		end
 	end
 	return seg
-end
-
-local function stickSegments(minX, minY, maxX, maxY, hc)
-	local w, h = maxX - minX, maxY - minY
-	local cx = (minX + maxX) / 2
-	local neckY = hc and hc.Y or minY + h * 0.18
-	local shoulderY = minY + h * 0.30
-	local hipY = minY + h * 0.58
-	local neck = Vector2.new(cx, neckY)
-	local hip = Vector2.new(cx, hipY)
-	local ls = Vector2.new(cx - w * 0.30, shoulderY)
-	local rs = Vector2.new(cx + w * 0.30, shoulderY)
-	local le = Vector2.new(cx - w * 0.42, shoulderY + h * 0.16)
-	local re = Vector2.new(cx + w * 0.42, shoulderY + h * 0.16)
-	local lh = Vector2.new(cx - w * 0.36, shoulderY + h * 0.32)
-	local rh = Vector2.new(cx + w * 0.36, shoulderY + h * 0.32)
-	local lhip = Vector2.new(cx - w * 0.14, hipY)
-	local rhip = Vector2.new(cx + w * 0.14, hipY)
-	local lk = Vector2.new(cx - w * 0.18, hipY + h * 0.20)
-	local rk = Vector2.new(cx + w * 0.18, hipY + h * 0.20)
-	local lf = Vector2.new(cx - w * 0.20, maxY)
-	local rf = Vector2.new(cx + w * 0.20, maxY)
-	return {
-		{hc or neck, neck}, {neck, hip},
-		{ls, le}, {le, lh}, {rs, re}, {re, rh},
-		{hip, lhip}, {lhip, lk}, {lk, lf},
-		{hip, rhip}, {rhip, rk}, {rk, rf},
-	}
 end
 
 local function shouldShow(player, myTeam)
@@ -297,14 +278,10 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 		hide(e.boxOutline)
 	end
 
-	local hc = nil
-	local headRadius = 0
+	local hc, headRadius = nil, 0
 	if c.head then
-		local q = project(cam, c.head.Position)
-		if q and q.Z > 0 then hc = Vector2.new(q.X, q.Y) end
-		local q2 = project(cam, c.head.Position + Vector3.new(c.head.Size.X / 2, 0, 0))
-		if hc and q2 then headRadius = math.abs(q2.X - q.X) end
-		headRadius = math.clamp(headRadius, 0.5, math.max(1, h * 0.22))
+		hc, headRadius = headCircle(cam, c.head, vp)
+		headRadius = math.min(headRadius, 24)
 	end
 	if hc then
 		local headThickness = math.clamp(headRadius * 0.22, 0.5, 2)
@@ -318,18 +295,7 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 		hide(e.head); hide(e.headOutline)
 	end
 
-	local bones = buildBones(c)
-	local screenSeg = {}
-	if #bones >= 6 then
-		for i = 1, #bones do
-			local a = project(cam, bones[i][1]); local b = project(cam, bones[i][2])
-			if a and b and a.Z > 0 and b.Z > 0 then
-				screenSeg[#screenSeg + 1] = {Vector2.new(a.X, a.Y), Vector2.new(b.X, b.Y)}
-			end
-		end
-	end
-	if #screenSeg < 6 then screenSeg = stickSegments(minX, minY, maxX, maxY, hc) end
-	drawBones(e, screenSeg, col, boneThickness)
+	drawBones(e, partSticks(cam, c), col, boneThickness)
 
 	local barH = math.clamp(h * 0.045, 0.8, 5)
 	local border = math.max(0.5, barH * 0.4)
