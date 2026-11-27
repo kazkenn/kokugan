@@ -1,5 +1,5 @@
 -- Kokugan Lite - 67 LARP CLIENT  (stable build)
--- F1 ESP | F2 AIMBOT | F3 TEAM/ENEMIES/BOTH | F4 UNLOAD
+-- F1 ESP | F2 AIMBOT | F3 TEAM/ENEMIES/BOTH | F4 UNLOAD | F5 OUTLINE
 local G = type(getgenv) == "function" and getgenv() or _G
 local old = G._KokuganLite
 if type(old) == "table" and type(old.stop) == "function" then pcall(old.stop) end
@@ -14,6 +14,7 @@ local lp = Players.LocalPlayer
 local TEAM_COLOR = Color3.fromRGB(40, 255, 110)
 local ENEMY_COLOR = Color3.fromRGB(255, 45, 45)
 local CROSS_COLOR = Color3.fromRGB(120, 220, 255)
+local OUTLINE_COLOR = Color3.fromRGB(0, 0, 0)
 local AIM_FOV = 35
 local MAX_DISTANCE = 400
 local MAX_DRAWN = 10
@@ -23,7 +24,7 @@ local CROSS_THICKNESS = 1
 
 local MODES = {"Enemies", "Team", "Both"}
 local MODE_LABEL = {Enemies = "ENEMIES ONLY", Team = "TEAM ONLY", Both = "BOTH"}
-local STATE = {esp = true, aim = true, mode = "Both"}
+local STATE = {esp = true, aim = true, mode = "Both", outline = false}
 
 local function set(o, prop, value)
 	if not o then return end
@@ -58,15 +59,20 @@ end
 
 local entries = {}
 local function makeEntry(store, key)
-	local e = {bones = {}}
+	local e = {bones = {}, boneOutline = {}}
+	e.boxOutline = newDraw("Square"); set(e.boxOutline, "Thickness", 3); set(e.boxOutline, "Filled", false); set(e.boxOutline, "Color", OUTLINE_COLOR); set(e.boxOutline, "ZIndex", 8); hide(e.boxOutline)
 	e.box = newDraw("Square"); set(e.box, "Thickness", 2); set(e.box, "Filled", false); set(e.box, "ZIndex", 10); hide(e.box)
+	e.headOutline = newDraw("Circle"); set(e.headOutline, "Thickness", 3); set(e.headOutline, "Filled", false); set(e.headOutline, "Color", OUTLINE_COLOR); set(e.headOutline, "NumSides", 24); set(e.headOutline, "ZIndex", 13); hide(e.headOutline)
 	e.head = newDraw("Circle"); set(e.head, "Thickness", 2); set(e.head, "Filled", false); set(e.head, "NumSides", 24); set(e.head, "ZIndex", 14); hide(e.head)
-	e.hpBack = newDraw("Square"); set(e.hpBack, "Filled", true); set(e.hpBack, "Color", Color3.fromRGB(0, 0, 0)); set(e.hpBack, "ZIndex", 9); hide(e.hpBack)
+	e.hpBack = newDraw("Square"); set(e.hpBack, "Filled", true); set(e.hpBack, "Color", OUTLINE_COLOR); set(e.hpBack, "ZIndex", 9); hide(e.hpBack)
 	e.hpFill = newDraw("Square"); set(e.hpFill, "Filled", true); set(e.hpFill, "ZIndex", 11); hide(e.hpFill)
-	e.label = newDraw("Text"); set(e.label, "Size", 12); set(e.label, "ZIndex", 13); set(e.label, "Outline", true); hide(e.label)
+	e.label = newDraw("Text"); set(e.label, "Size", 12); set(e.label, "ZIndex", 13); set(e.label, "Outline", false); hide(e.label)
 	for i = 1, MAX_BONES do
+		local o = newDraw("Line")
+		set(o, "Thickness", 3); set(o, "Color", OUTLINE_COLOR); set(o, "ZIndex", 11); hide(o)
+		e.boneOutline[i] = o
 		local l = newDraw("Line")
-		set(l, "Thickness", 2); set(l, "ZIndex", 12); hide(l)
+		set(l, "Thickness", 1); set(l, "ZIndex", 12); hide(l)
 		e.bones[i] = l
 	end
 	store[key] = e
@@ -78,11 +84,13 @@ local function getEntry(store, key)
 	return e
 end
 local function hideEntry(e)
-	hide(e.box); hide(e.head); hide(e.hpBack); hide(e.hpFill); hide(e.label)
+	hide(e.boxOutline); hide(e.box); hide(e.headOutline); hide(e.head); hide(e.hpBack); hide(e.hpFill); hide(e.label)
+	for _, l in e.boneOutline do hide(l) end
 	for _, l in e.bones do hide(l) end
 end
 local function destroyEntry(e)
-	remove(e.box); remove(e.head); remove(e.hpBack); remove(e.hpFill); remove(e.label)
+	remove(e.boxOutline); remove(e.box); remove(e.headOutline); remove(e.head); remove(e.hpBack); remove(e.hpFill); remove(e.label)
+	for _, l in e.boneOutline do remove(l) end
 	for _, l in e.bones do remove(l) end
 	clearTable(e)
 end
@@ -97,10 +105,6 @@ local function part(c, name)
 	if p and p:IsA("BasePart") then return p end
 	return nil
 end
-local function ctr(p) return p and p.Position or nil end
-local function top(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, p.Size.Y / 2, 0)) or nil end
-local function bot(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, -p.Size.Y / 2, 0)) or nil end
-local function side(p, sx, sy) return p and p.CFrame:PointToWorldSpace(Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, 0)) or nil end
 
 local SKIP = {Hat = true, Hair = true, Accessory = true, Cape = true, Backpack = true, HumanoidRootPart = true}
 local function cacheParts(e, char, humanoid)
@@ -114,9 +118,7 @@ local function cacheParts(e, char, humanoid)
 			for k in pairs(SKIP) do
 				if string.find(o.Name, k, 1, true) then skip = true break end
 			end
-			if not skip and s.X < 12 and s.Y < 12 and s.Z < 12 then
-				c.parts[#c.parts + 1] = o
-			end
+			if not skip and s.X < 12 and s.Y < 12 and s.Z < 12 then c.parts[#c.parts + 1] = o end
 		end
 	end
 	c.head = part(char, "Head")
@@ -124,84 +126,8 @@ local function cacheParts(e, char, humanoid)
 		if not c.head or p.Position.Y > c.head.Position.Y then c.head = p end
 	end
 	c.root = humanoid and humanoid.RootPart or part(char, "HumanoidRootPart") or part(char, "Torso") or part(char, "UpperTorso") or c.head
-	if humanoid and humanoid.RigType then
-		c.r15 = humanoid.RigType == Enum.HumanoidRigType.R15
-	else
-		c.r15 = part(char, "UpperTorso") ~= nil
-	end
-	local names = c.r15 and {
-		"UpperTorso", "LowerTorso",
-		"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
-		"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
-	} or {"Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg"}
-	for _, n in names do c[n] = part(char, n) end
 	e.cache = c
 	return c
-end
-
--- Name-independent skeleton: find head, torso, then left/right limb chains by position.
-local function buildSkeleton(c)
-	local seg = {}
-	local function add(a, b)
-		if a and b and (a - b).Magnitude > 0.15 and #seg < MAX_BONES then
-			seg[#seg + 1] = {a, b}
-		end
-	end
-	local byY = function(a, b) return a.Position.Y > b.Position.Y end
-	local head = c.head
-	local body = {}
-	for _, p in c.parts do
-		if p ~= c.root then body[#body + 1] = p end
-	end
-
-	local torso, bestVol = nil, 0
-	for _, p in body do
-		if p ~= head and head and p.Position.Y < head.Position.Y then
-			local s = p.Size
-			local v = s.X * s.Y * s.Z
-			if v > bestVol then torso, bestVol = p, v end
-		end
-	end
-	if not torso and #body > 1 then
-		table.sort(body, byY)
-		torso, head = body[1], body[2]
-	end
-	if not torso then return seg end
-
-	add(head and head.Position, torso.Position)
-	local left, right = {}, {}
-	for _, p in body do
-		if p ~= head and p ~= torso then
-			local dx = p.Position.X - torso.Position.X
-			if dx < -0.2 then left[#left + 1] = p elseif dx > 0.2 then right[#right + 1] = p end
-		end
-	end
-	table.sort(left, byY); table.sort(right, byY)
-
-	for _, group in {left, right} do
-		local arms, legs = {}, {}
-		for _, p in group do
-			if p.Position.Y >= torso.Position.Y - 0.15 then arms[#arms + 1] = p else legs[#legs + 1] = p end
-		end
-		table.sort(arms, byY); table.sort(legs, byY)
-		local prev = torso.Position
-		for _, p in arms do add(prev, p.Position); prev = p.Position end
-		prev = torso.Position
-		for _, p in legs do add(prev, p.Position); prev = p.Position end
-	end
-
-	if #seg < 4 then
-		table.sort(body, byY)
-		for i = 2, #body do
-			local best, bestD = nil, math.huge
-			for j = 1, i - 1 do
-				local d = (body[i].Position - body[j].Position).Magnitude
-				if d < bestD then bestD, best = d, body[j] end
-			end
-			if best and bestD > 0.15 and bestD < 3 then add(body[i].Position, best.Position) end
-		end
-	end
-	return seg
 end
 
 local function shouldShow(player, myTeam)
@@ -209,6 +135,52 @@ local function shouldShow(player, myTeam)
 	if STATE.mode == "Enemies" then return not same end
 	if STATE.mode == "Team" then return same end
 	return true
+end
+
+-- Screen-space stick skeleton: always proportional, never deformed by odd rig names.
+local function paintSkeleton(e, minX, minY, maxX, maxY, hc, col)
+	local w, h = maxX - minX, maxY - minY
+	local cx = (minX + maxX) / 2
+	local neckY = hc and hc.Y or minY + h * 0.18
+	local shoulderY = minY + h * 0.30
+	local hipY = minY + h * 0.58
+	local neck = Vector2.new(cx, neckY)
+	local hip = Vector2.new(cx, hipY)
+	local ls = Vector2.new(cx - w * 0.30, shoulderY)
+	local rs = Vector2.new(cx + w * 0.30, shoulderY)
+	local le = Vector2.new(cx - w * 0.42, shoulderY + h * 0.16)
+	local re = Vector2.new(cx + w * 0.42, shoulderY + h * 0.16)
+	local lh = Vector2.new(cx - w * 0.36, shoulderY + h * 0.32)
+	local rh = Vector2.new(cx + w * 0.36, shoulderY + h * 0.32)
+	local lhip = Vector2.new(cx - w * 0.14, hipY)
+	local rhip = Vector2.new(cx + w * 0.14, hipY)
+	local lk = Vector2.new(cx - w * 0.18, hipY + h * 0.20)
+	local rk = Vector2.new(cx + w * 0.18, hipY + h * 0.20)
+	local lf = Vector2.new(cx - w * 0.20, maxY)
+	local rf = Vector2.new(cx + w * 0.20, maxY)
+	local parts = {
+		{hc or neck, neck}, {neck, hip},
+		{ls, le}, {le, lh}, {rs, re}, {re, rh},
+		{hip, lhip}, {lhip, lk}, {lk, lf},
+		{hip, rhip}, {rhip, rk}, {rk, rf},
+	}
+	for i = 1, #parts do
+		local o = e.boneOutline[i]
+		if o then
+			if STATE.outline then
+				set(o, "Visible", true); set(o, "Color", OUTLINE_COLOR)
+				set(o, "From", parts[i][1]); set(o, "To", parts[i][2])
+			else
+				hide(o)
+			end
+		end
+		local l = e.bones[i]
+		if l then
+			set(l, "Visible", true); set(l, "Color", col)
+			set(l, "From", parts[i][1]); set(l, "To", parts[i][2])
+		end
+	end
+	for i = #parts + 1, MAX_BONES do hide(e.boneOutline[i]); hide(e.bones[i]) end
 end
 
 local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
@@ -225,44 +197,69 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 	if count == 0 then return end
 	local headScreen = c.head and project(cam, c.head.Position) or nil
 	if headScreen and headScreen.Z > 0 then
-		minY = math.min(minY, headScreen.Y - 8)
-		maxY = math.max(maxY, headScreen.Y + 8)
+		minY = math.min(minY, headScreen.Y - 4)
+		maxY = math.max(maxY, headScreen.Y + 4)
 	end
-	local pad = math.clamp((maxY - minY) * 0.12, 3, 10)
+	local h = maxY - minY
+	local pad = math.clamp(h * 0.04, 1, 5)
 	minX, maxX = minX - pad, maxX + pad
 	minY, maxY = minY - pad, maxY + pad
-	local w, h = math.max(8, maxX - minX), math.max(14, maxY - minY)
+
+	-- Distant players must not grow on screen: cap the projected body size by distance.
+	local maxH = math.clamp(2.6 * vp.Y / math.max(dist, 10), 8, vp.Y * 0.75)
+	local maxW = maxH * 0.55
+	local cx0, cy0 = (minX + maxX) / 2, (minY + maxY) / 2
+	local bw, bh = maxX - minX, maxY - minY
+	if bh > maxH then
+		local s = maxH / bh
+		minY = cy0 - bh * s / 2; maxY = cy0 + bh * s / 2
+		minX = cx0 - bw * s / 2; maxX = cx0 + bw * s / 2
+		bw = maxX - minX
+	end
+	if bw > maxW then
+		local s = maxW / bw
+		minX = cx0 - bw * s / 2; maxX = cx0 + bw * s / 2
+	end
+	local w = math.max(1, maxX - minX)
+	h = math.max(2, maxY - minY)
 
 	set(e.box, "Visible", true); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
-
-	local seg = buildSkeleton(c)
-	for i = 1, math.min(#seg, MAX_BONES) do
-		local l = e.bones[i]
-		local a = project(cam, seg[i][1]); local b = project(cam, seg[i][2])
-		if l and a and b and a.Z > 0 and b.Z > 0 then
-			set(l, "Visible", true); set(l, "Color", col)
-			set(l, "From", Vector2.new(a.X, a.Y)); set(l, "To", Vector2.new(b.X, b.Y))
-		else
-			hide(l)
-		end
-	end
-	for i = #seg + 1, MAX_BONES do hide(e.bones[i]) end
-
-	if headScreen and headScreen.Z > 0 and c.head then
-		local q2 = project(cam, c.head.Position + Vector3.new(c.head.Size.X / 2, 0, 0))
-		local r = q2 and math.abs(q2.X - headScreen.X) * 1.05 or 5
-		set(e.head, "Visible", true); set(e.head, "Position", Vector2.new(headScreen.X, headScreen.Y)); set(e.head, "Radius", math.clamp(r, 4, 14)); set(e.head, "Color", col)
+	if STATE.outline then
+		set(e.boxOutline, "Visible", true); set(e.boxOutline, "Position", Vector2.new(minX, minY)); set(e.boxOutline, "Size", Vector2.new(w, h))
 	else
-		hide(e.head)
+		hide(e.boxOutline)
 	end
 
-	local barY = math.min(vp.Y - 7, maxY + 4)
+	local hc = headScreen and headScreen.Z > 0 and Vector2.new(headScreen.X, headScreen.Y) or nil
+	if hc and c.head then
+		local q2 = project(cam, c.head.Position + Vector3.new(c.head.Size.X / 2, 0, 0))
+		local r = q2 and math.abs(q2.X - hc.X) * 1.05 or 2
+		r = math.clamp(r, 1, math.min(12, math.max(2, maxH * 0.18)))
+		set(e.head, "Visible", true); set(e.head, "Position", hc); set(e.head, "Radius", r); set(e.head, "Color", col)
+		if STATE.outline then
+			set(e.headOutline, "Visible", true); set(e.headOutline, "Position", hc); set(e.headOutline, "Radius", r)
+		else
+			hide(e.headOutline)
+		end
+	else
+		hide(e.head); hide(e.headOutline)
+	end
+
+	paintSkeleton(e, minX, minY, maxX, maxY, hc, col)
+
+	local barY = math.min(vp.Y - 4, maxY + 2)
 	local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-	set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - 2, barY - 2)); set(e.hpBack, "Size", Vector2.new(w + 4, 8))
-	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(math.max(2, w * hp), 4)); set(e.hpFill, "Color", col)
+	if STATE.outline then
+		set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - 2, barY - 2)); set(e.hpBack, "Size", Vector2.new(w + 4, 7))
+	else
+		set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - 1, barY - 1)); set(e.hpBack, "Size", Vector2.new(w + 2, 6))
+	end
+	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(math.max(1, w * hp), 4)); set(e.hpFill, "Color", col)
 
 	local name = player and (player.DisplayName ~= "" and player.DisplayName or player.Name) or "?"
-	set(e.label, "Visible", true); set(e.label, "Position", Vector2.new(minX, math.max(0, minY - 16))); set(e.label, "Color", col)
+	set(e.label, "Visible", true); set(e.label, "Position", Vector2.new(minX, math.max(0, minY - 15))); set(e.label, "Color", col)
+	set(e.label, "Size", math.clamp(math.floor(maxH * 0.22), 6, 12))
+	set(e.label, "Outline", STATE.outline)
 	setText(e.label, name .. "  [" .. math.floor(dist + 0.5) .. "m]")
 end
 
@@ -400,6 +397,9 @@ local inputConn = UIS.InputBegan:Connect(function(input, chatting)
 	elseif key == Enum.KeyCode.F4 then
 		notify("UNLOADED", 2)
 		pcall(function() G._KokuganLite.stop() end)
+	elseif key == Enum.KeyCode.F5 then
+		STATE.outline = not STATE.outline
+		notify("OUTLINE " .. (STATE.outline and "ON" or "OFF"), 2)
 	end
 end)
 local inputEndConn = UIS.InputEnded:Connect(function(input)
