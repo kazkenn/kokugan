@@ -126,28 +126,28 @@ local function makeEntry(store, key)
 	local e = {bones = {}, joints = {}}
 
 	e.box = newDraw("Square")
-	set(e.box, "Thickness", 1); set(e.box, "Filled", false); set(e.box, "Transparency", 0); set(e.box, "ZIndex", 10); hide(e.box)
+	set(e.box, "Thickness", 1); set(e.box, "Filled", false);  set(e.box, "ZIndex", 10); hide(e.box)
 
 	e.fill = newDraw("Square")
-	set(e.fill, "Filled", true); set(e.fill, "Transparency", 0); set(e.fill, "ZIndex", 9); hide(e.fill)
+	set(e.fill, "Filled", true);  set(e.fill, "ZIndex", 9); hide(e.fill)
 
 	e.name = newDraw("Text")
-	set(e.name, "Size", 12); set(e.name, "Transparency", 0); set(e.name, "ZIndex", 12); hide(e.name)
+	set(e.name, "Size", 12);  set(e.name, "ZIndex", 12); hide(e.name)
 
 	e.dist = newDraw("Text")
-	set(e.dist, "Size", 11); set(e.dist, "Transparency", 0); set(e.dist, "ZIndex", 12); hide(e.dist)
+	set(e.dist, "Size", 11);  set(e.dist, "ZIndex", 12); hide(e.dist)
 
 	e.back = newDraw("Square")
-	set(e.back, "Filled", true); set(e.back, "Color", Color3.fromRGB(0, 0, 0)); set(e.back, "Transparency", 0); set(e.back, "ZIndex", 10); hide(e.back)
+	set(e.back, "Filled", true); set(e.back, "Color", Color3.fromRGB(0, 0, 0));  set(e.back, "ZIndex", 10); hide(e.back)
 
 	e.bar = newDraw("Square")
-	set(e.bar, "Filled", true); set(e.bar, "Transparency", 0); set(e.bar, "ZIndex", 11); hide(e.bar)
+	set(e.bar, "Filled", true);  set(e.bar, "ZIndex", 11); hide(e.bar)
 
 	e.head = newDraw("Circle")
-	set(e.head, "Radius", 5); set(e.head, "Filled", false); set(e.head, "Thickness", 2); set(e.head, "Transparency", 0); set(e.head, "ZIndex", 13); hide(e.head)
+	set(e.head, "Radius", 5); set(e.head, "Filled", false); set(e.head, "Thickness", 2);  set(e.head, "ZIndex", 13); hide(e.head)
 
 	e.off = newDraw("Circle")
-	set(e.off, "Radius", 4); set(e.off, "Filled", true); set(e.off, "Transparency", 0); set(e.off, "ZIndex", 12); hide(e.off)
+	set(e.off, "Radius", 4); set(e.off, "Filled", true);  set(e.off, "ZIndex", 12); hide(e.off)
 
 	store[key] = e
 	return e
@@ -246,7 +246,7 @@ local function paintSkeleton(e, char, humanoid, cam, col)
 			if p1 and p2 and p1.Z > 0 and p2.Z > 0 then
 				set(line, "Visible", true)
 				set(line, "Color", col)
-				set(line, "Transparency", 0)
+				
 				set(line, "From", Vector2.new(p1.X, p1.Y))
 				set(line, "To", Vector2.new(p2.X, p2.Y))
 			else
@@ -264,7 +264,7 @@ local function paintSkeleton(e, char, humanoid, cam, col)
 			dot = newDraw("Circle")
 			set(dot, "Radius", 2)
 			set(dot, "Filled", true)
-			set(dot, "Transparency", 0)
+			
 			set(dot, "ZIndex", 12)
 			e.joints[i] = dot
 		end
@@ -322,38 +322,38 @@ local function updateEsp()
 								set(e.off, "Visible", true)
 								set(e.off, "Position", Vector2.new(math.clamp(center.X, 10, vp.X - 10), math.clamp(center.Y, 30, vp.Y - 10)))
 								set(e.off, "Color", col)
-								set(e.off, "Transparency", 0)
+								
 							else
 								set(e.box, "Visible", true)
 								set(e.box, "Position", Vector2.new(minX, minY))
 								set(e.box, "Size", Vector2.new(w, h))
 								set(e.box, "Color", col)
-								set(e.box, "Transparency", 0)
+								
 
 								hide(e.fill)
 
 								set(e.name, "Visible", true)
 								set(e.name, "Position", Vector2.new(minX, math.max(0, minY - 15)))
 								set(e.name, "Color", col)
-								set(e.name, "Transparency", 0)
+								
 								setText(e.name, p.DisplayName ~= "" and p.DisplayName or p.Name)
 
 								set(e.dist, "Visible", true)
 								set(e.dist, "Position", Vector2.new(maxX - 52, math.max(0, minY - 15)))
 								set(e.dist, "Color", col)
-								set(e.dist, "Transparency", 0)
+								
 								setText(e.dist, math.floor(dist + 0.5) .. "m")
 
 								set(e.back, "Visible", true)
 								set(e.back, "Position", Vector2.new(minX, math.max(0, minY - 3)))
 								set(e.back, "Size", Vector2.new(w, 2))
-								set(e.back, "Transparency", 0)
+								
 
 								set(e.bar, "Visible", true)
 								set(e.bar, "Position", Vector2.new(minX, math.max(0, minY - 3)))
 								set(e.bar, "Size", Vector2.new(math.max(1, w * hp), 2))
 								set(e.bar, "Color", col)
-								set(e.bar, "Transparency", 0)
+								
 
 								if head then
 									local hp2 = project(cam, head.Position)
@@ -361,7 +361,7 @@ local function updateEsp()
 										set(e.head, "Visible", true)
 										set(e.head, "Position", Vector2.new(hp2.X, hp2.Y))
 										set(e.head, "Color", col)
-										set(e.head, "Transparency", 0)
+										
 										set(e.head, "Radius", 5)
 										set(e.head, "Filled", false)
 										set(e.head, "Thickness", 2)
@@ -398,7 +398,7 @@ for i = 1, 6 do
 	local l = newDraw("Line")
 	set(l, "Thickness", 3)
 	set(l, "Color", CROSS_COLOR)
-	set(l, "Transparency", 0)
+	
 	set(l, "ZIndex", 50)
 	set(l, "Visible", true)
 	crossLines[i] = l
@@ -407,7 +407,7 @@ local crossDot = newDraw("Circle")
 set(crossDot, "Radius", 2.5)
 set(crossDot, "Filled", true)
 set(crossDot, "Color", CROSS_COLOR)
-set(crossDot, "Transparency", 0)
+
 set(crossDot, "ZIndex", 51)
 set(crossDot, "Visible", true)
 
@@ -428,7 +428,7 @@ local function updateCrosshair()
 			local a2 = rotation + math.rad(90 + tri * 60 + ((index + 1) % 3) * 120)
 			set(line, "Visible", true)
 			set(line, "Color", CROSS_COLOR)
-			set(line, "Transparency", 0)
+			
 			set(line, "From", Vector2.new(cx + math.cos(a1) * radius, cy + math.sin(a1) * radius))
 			set(line, "To", Vector2.new(cx + math.cos(a2) * radius, cy + math.sin(a2) * radius))
 		end
@@ -437,7 +437,7 @@ local function updateCrosshair()
 	set(crossDot, "Visible", true)
 	set(crossDot, "Position", Vector2.new(cx, cy))
 	set(crossDot, "Color", CROSS_COLOR)
-	set(crossDot, "Transparency", 0)
+	
 end
 
 -- Hold middle mouse button to aim. Target is chosen around the cursor, not screen center.
@@ -475,8 +475,35 @@ local function applyAim()
 	end
 
 	if best then
-		local targetCF = CFrame.new(cam.CFrame.Position, best.Position)
+		local origin = cam.CFrame.Position
+		local targetDir = (best.Position - origin).Unit
+		local targetCF
+
+		if okRay and ray then
+			-- Keep the locked enemy under the cursor instead of dragging it to screen center.
+			local localDir = cam.CFrame:VectorToObjectSpace(ray.Direction).Unit
+			local fromMouse = CFrame.new(Vector3.new(), localDir)
+			local toTarget = CFrame.new(Vector3.new(), targetDir)
+			targetCF = CFrame.new(origin) * (toTarget * fromMouse:inverse())
+		else
+			targetCF = CFrame.new(origin, best.Position)
+		end
+
 		cam.CFrame = cam.CFrame:Lerp(targetCF, 0.5)
+
+		-- Best-effort: supported executors also move the real cursor onto the target.
+		local screen = project(cam, best.Position)
+		if screen then
+			local dx, dy = screen.X - mouse.X, screen.Y - mouse.Y
+			pcall(function()
+				if type(Input) == "table" and type(Input.MoveMouse) == "function" then
+					Input.MoveMouse(dx, dy)
+				end
+			end)
+			pcall(function()
+				if type(setmousepos) == "function" then setmousepos(screen.X, screen.Y) end
+			end)
+		end
 	end
 end
 
@@ -487,7 +514,7 @@ if logoData then set(logo, "Data", logoData) end
 set(logo, "Position", Vector2.new(12, 12))
 set(logo, "Size", Vector2.new(70, 76))
 set(logo, "Color", Color3.fromRGB(255, 255, 255))
-set(logo, "Transparency", 0)
+
 set(logo, "ZIndex", 40)
 set(logo, "Visible", true)
 
@@ -495,7 +522,7 @@ local logoLabel = newDraw("Text")
 set(logoLabel, "Text", "67 LARP CLIENT // made by hawi")
 set(logoLabel, "Size", 14)
 set(logoLabel, "Color", CROSS_COLOR)
-set(logoLabel, "Transparency", 0)
+
 set(logoLabel, "Position", Vector2.new(90, 20))
 set(logoLabel, "ZIndex", 41)
 set(logoLabel, "Visible", true)
@@ -507,7 +534,7 @@ local bootText = newDraw("Text")
 set(bootText, "Text", "67 LARP CLIENT // made by hawi")
 set(bootText, "Size", 22)
 set(bootText, "Color", CROSS_COLOR)
-set(bootText, "Transparency", 0)
+
 set(bootText, "Center", true)
 set(bootText, "Position", Vector2.new(vpNow.X / 2, 70))
 set(bootText, "ZIndex", 60)
@@ -543,6 +570,9 @@ local inputConn = UIS.InputBegan:Connect(function(input, chatting)
 		end
 		STATE.mode = MODES[index % #MODES + 1]
 		notify("ESP: " .. MODE_LABEL[STATE.mode], 2)
+	elseif key == Enum.KeyCode.F4 then
+		notify("UNLOADED", 2)
+		pcall(function() G._KokuganLite.stop() end)
 	end
 end)
 local inputEndConn = UIS.InputEnded:Connect(function(input)
