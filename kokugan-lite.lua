@@ -102,7 +102,7 @@ local function top(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, p.S
 local function bot(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, -p.Size.Y / 2, 0)) or nil end
 local function side(p, sx, sy) return p and p.CFrame:PointToWorldSpace(Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, 0)) or nil end
 
-local SKIP = {Hat = true, Hair = true, Accessory = true, Cape = true, Backpack = true}
+local SKIP = {Hat = true, Hair = true, Accessory = true, Cape = true, Backpack = true, HumanoidRootPart = true}
 local function cacheParts(e, char, humanoid)
 	if e.charRef == char and e.humanRef == humanoid and e.cache then return e.cache end
 	e.charRef, e.humanRef = char, humanoid
@@ -124,7 +124,11 @@ local function cacheParts(e, char, humanoid)
 		if not c.head or p.Position.Y > c.head.Position.Y then c.head = p end
 	end
 	c.root = humanoid and humanoid.RootPart or part(char, "HumanoidRootPart") or part(char, "Torso") or part(char, "UpperTorso") or c.head
-	c.r15 = (humanoid and humanoid.RigType == Enum.HumanoidRigType.R15) or part(char, "UpperTorso") ~= nil
+	if humanoid and humanoid.RigType then
+		c.r15 = humanoid.RigType == Enum.HumanoidRigType.R15
+	else
+		c.r15 = part(char, "UpperTorso") ~= nil
+	end
 	local names = c.r15 and {
 		"UpperTorso", "LowerTorso",
 		"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
@@ -137,28 +141,37 @@ end
 
 local function namedSkeleton(c)
 	local seg = {}
-	local function add(a, b) if a and b then seg[#seg + 1] = {a, b} end end
+	local function add(a, b)
+		if a and b and (a - b).Magnitude > 0.15 then seg[#seg + 1] = {a, b} end
+	end
+	local function P(n) local p = c[n]; return p and p.Position or nil end
+	local function ends(p) return p and {top(p), bot(p)} or {nil, nil} end
 	if c.r15 then
-		local ut, lt = c.UpperTorso, c.LowerTorso
-		add(ctr(c.head), top(ut)); add(bot(ut), top(lt))
-		add(side(ut, -1, 1), top(c.LeftUpperArm)); add(bot(c.LeftUpperArm), top(c.LeftLowerArm)); add(bot(c.LeftLowerArm), ctr(c.LeftHand))
-		add(side(ut, 1, 1), top(c.RightUpperArm)); add(bot(c.RightUpperArm), top(c.RightLowerArm)); add(bot(c.RightLowerArm), ctr(c.RightHand))
-		add(side(lt, -1, -1), top(c.LeftUpperLeg)); add(bot(c.LeftUpperLeg), top(c.LeftLowerLeg)); add(bot(c.LeftLowerLeg), ctr(c.LeftFoot))
-		add(side(lt, 1, -1), top(c.RightUpperLeg)); add(bot(c.RightUpperLeg), top(c.RightLowerLeg)); add(bot(c.RightLowerLeg), ctr(c.RightFoot))
+		add(P("Head"), P("UpperTorso") or P("Torso"))
+		add(P("UpperTorso"), P("LowerTorso"))
+		add(P("UpperTorso"), P("LeftUpperArm")); add(P("LeftUpperArm"), P("LeftLowerArm")); add(P("LeftLowerArm"), P("LeftHand"))
+		add(P("UpperTorso"), P("RightUpperArm")); add(P("RightUpperArm"), P("RightLowerArm")); add(P("RightLowerArm"), P("RightHand"))
+		add(P("LowerTorso"), P("LeftUpperLeg")); add(P("LeftUpperLeg"), P("LeftLowerLeg")); add(P("LeftLowerLeg"), P("LeftFoot"))
+		add(P("LowerTorso"), P("RightUpperLeg")); add(P("RightUpperLeg"), P("RightLowerLeg")); add(P("RightLowerLeg"), P("RightFoot"))
 	else
+		add(P("Head"), P("Torso") or P("UpperTorso"))
 		local t = c.Torso or c.UpperTorso
-		add(ctr(c.head), top(t)); add(top(t), bot(t))
-		add(side(t, -1, 1), top(c.LeftArm)); add(bot(c.LeftArm), ctr(c.LeftArm))
-		add(side(t, 1, 1), top(c.RightArm)); add(bot(c.RightArm), ctr(c.RightArm))
-		add(side(t, -1, -1), top(c.LeftLeg)); add(bot(c.LeftLeg), ctr(c.LeftLeg))
-		add(side(t, 1, -1), top(c.RightLeg)); add(bot(c.RightLeg), ctr(c.RightLeg))
+		local tPos = t and t.Position or nil
+		local la, ra = ends(c.LeftArm), ends(c.RightArm)
+		local ll, rl = ends(c.LeftLeg), ends(c.RightLeg)
+		add(tPos, P("LeftArm")); add(la[1], la[2])
+		add(tPos, P("RightArm")); add(ra[1], ra[2])
+		add(tPos, P("LeftLeg")); add(ll[1], ll[2])
+		add(tPos, P("RightLeg")); add(rl[1], rl[2])
 	end
 	return seg
 end
 
-local function genericSkeleton(parts)
+local function genericSkeleton(c)
 	local sorted = {}
-	for i = 1, math.min(#parts, 14) do sorted[#sorted + 1] = parts[i] end
+	for i = 1, #c.parts do
+		if c.parts[i] ~= c.root then sorted[#sorted + 1] = c.parts[i] end
+	end
 	table.sort(sorted, function(a, b) return a.Position.Y > b.Position.Y end)
 	local seg = {}
 	for i = 2, #sorted do
@@ -167,7 +180,9 @@ local function genericSkeleton(parts)
 			local d = (sorted[i].Position - sorted[j].Position).Magnitude
 			if d < bestD then bestD, best = d, sorted[j] end
 		end
-		if best and bestD < 5 and #seg < MAX_BONES then seg[#seg + 1] = {sorted[i].Position, best.Position} end
+		if best and bestD > 0.15 and bestD < 5 and #seg < MAX_BONES then
+			seg[#seg + 1] = {sorted[i].Position, best.Position}
+		end
 	end
 	return seg
 end
@@ -204,7 +219,7 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 	set(e.box, "Visible", true); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
 
 	local seg = namedSkeleton(c)
-	if #seg < 6 then seg = genericSkeleton(c.parts) end
+	if #seg < 6 then seg = genericSkeleton(c) end
 	for i = 1, math.min(#seg, MAX_BONES) do
 		local l = e.bones[i]
 		local a = project(cam, seg[i][1]); local b = project(cam, seg[i][2])
