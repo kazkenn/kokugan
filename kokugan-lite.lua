@@ -1,7 +1,6 @@
 -- Kokugan Lite - 67 LARP CLIENT
 -- F1 ESP | F2 AIMBOT | F3 TEAM/ENEMIES/BOTH | F4 UNLOAD
--- NOTE: shapes are drawn with Lines only. Xeno's Line rendering is confirmed working
--- (the crosshair uses it), while Square/Circle/Image behaviour varies by executor.
+-- Optimised: 1 cache per character, ~30 ESP FPS, line-only shapes.
 local G = type(getgenv) == "function" and getgenv() or _G
 local old = G._KokuganLite
 if type(old) == "table" and type(old.stop) == "function" then pcall(old.stop) end
@@ -19,12 +18,12 @@ local CROSS_COLOR = Color3.fromRGB(120, 220, 255)
 local IMAGE_URL = "https://raw.githubusercontent.com/kazkenn/kokugan/aea8a215c72311e5fb0ec582e50a2cd79babae81/67-larp-client.jpg"
 local AIM_FOV = 35
 local MAX_DISTANCE = 400
-local MAX_DRAWN = 24
+local MAX_DRAWN = 20
 local CROSS_RADIUS = 16
 local CROSS_THICKNESS = 1
 local BOX_SEGMENTS = 4
 local SKEL_SEGMENTS = 24
-local HEAD_SEGMENTS = 16
+local HEAD_SEGMENTS = 12
 
 local MODES = {"Enemies", "Team", "Both"}
 local MODE_LABEL = {Enemies = "ENEMIES ONLY", Team = "TEAM ONLY", Both = "BOTH"}
@@ -50,7 +49,6 @@ local function setText(o, s)
 	pcall(function() if o.Text ~= s then o.Text = s end end)
 end
 local function clearTable(t) for k in pairs(t) do t[k] = nil end end
-
 local function later(fn, seconds)
 	local ok = pcall(function() task.delay(seconds, fn) end)
 	if not ok then pcall(function() spawn(function() wait(seconds); fn() end) end) end
@@ -112,6 +110,11 @@ local function makeEntry(store, key)
 	store[key] = e
 	return e
 end
+local function getEntry(store, key)
+	local e = store[key]
+	if not e then e = makeEntry(store, key) end
+	return e
+end
 local function hideEntry(e)
 	for _, l in e.box do hide(l) end
 	for _, l in e.skel do hide(l) end
@@ -123,18 +126,11 @@ local function destroyEntry(e)
 	for _, l in e.skel do remove(l) end
 	for _, l in e.head do remove(l) end
 	remove(e.hpBack); remove(e.hpFill); remove(e.name); remove(e.dist)
-end
-local function getEntry(store, key)
-	local e = store[key]
-	if not e then e = makeEntry(store, key) end
-	return e
+	clearTable(e)
 end
 local function lineIn(pool, i, thickness, z)
 	local l = pool[i]
-	if not l then
-		l = newDraw("Line")
-		pool[i] = l
-	end
+	if not l then l = newDraw("Line"); pool[i] = l end
 	set(l, "Thickness", thickness)
 	set(l, "ZIndex", z)
 	return l
@@ -147,8 +143,8 @@ local function singleLine(obj, thickness, z)
 end
 local function drawLine(l, p1, p2, col)
 	if not l then return end
-	set(l, "From", Vector2.new(p1.X, p1.Y))
-	set(l, "To", Vector2.new(p2.X, p2.Y))
+	set(l, "From", p1)
+	set(l, "To", p2)
 	set(l, "Color", col)
 	set(l, "Visible", true)
 end
@@ -165,66 +161,50 @@ local function rootOf(char, humanoid)
 	if r and r.Parent then return r end
 	return char and char:FindFirstChildWhichIsA("BasePart") or nil
 end
-local function part(c, name)
-	return c and c:FindFirstChild(name) or nil
+
+-- One lookup per character (not per frame).
+local function cacheParts(e, char, humanoid)
+	if e.charRef == char and e.humanRef == humanoid and e.cache then return e.cache end
+	e.charRef, e.humanRef = char, humanoid
+	local c = {}
+	for _, o in char:GetDescendants() do
+		if o:IsA("BasePart") then c[o.Name] = o end
+	end
+	c.root = humanoid and humanoid.RootPart or c.HumanoidRootPart or c.Torso or c.UpperTorso
+	c.head = c.Head
+	c.r15 = humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 or c.UpperTorso ~= nil
+	e.cache = c
+	return c
 end
+
 local function centerOf(p) return p and p.Position or nil end
 local function topOf(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, p.Size.Y / 2, 0)) or nil end
 local function bottomOf(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, -p.Size.Y / 2, 0)) or nil end
 local function sideOf(p, sx, sy) return p and p.CFrame:PointToWorldSpace(Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, 0)) or nil end
 
-local function bodyBounds(cam, char, root)
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-	local found = false
-	for _, p in char:GetDescendants() do
-		if p:IsA("BasePart") then
-			local cf, sz = p.CFrame, p.Size
-			if sz.X < 12 and sz.Y < 12 and sz.Z < 12 then
-				local hx, hy, hz = sz.X / 2, sz.Y / 2, sz.Z / 2
-				for sx = -1, 1, 2 do
-					for sy = -1, 1, 2 do
-						for sz2 = -1, 1, 2 do
-							local v = project(cam, cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz2 * hz)))
-							if v and v.Z > 0 then
-								minX = math.min(minX, v.X); maxX = math.max(maxX, v.X)
-								minY = math.min(minY, v.Y); maxY = math.max(maxY, v.Y)
-								found = true
-							end
-						end
-					end
-				end
-			end
+local function skeletonWorld(c)
+	local seg = {}
+	local function add(a, b) if a and b then seg[#seg + 1] = {a, b} end end
+	if c.r15 then
+		local ut, lt = c.UpperTorso, c.LowerTorso
+		add(centerOf(c.Head), topOf(ut)); add(bottomOf(ut), topOf(lt))
+		local arms = {{c.LeftUpperArm, c.LeftLowerArm, c.LeftHand, ut, -1}, {c.RightUpperArm, c.RightLowerArm, c.RightHand, ut, 1}}
+		for _, a in arms do
+			add(sideOf(a[4], a[5], 1), topOf(a[1])); add(bottomOf(a[1]), topOf(a[2])); add(bottomOf(a[2]), centerOf(a[3]))
 		end
-	end
-	if not found then
-		local c = root and project(cam, root.Position) or nil
-		if not c or c.Z <= 0 then return nil end
-		minX, maxX = c.X - 18, c.X + 18
-		minY, maxY = c.Y - 45, c.Y + 45
-	end
-	if maxX - minX < 6 then local m = (minX + maxX) / 2; minX, maxX = m - 3, m + 3 end
-	if maxY - minY < 6 then local m = (minY + maxY) / 2; minY, maxY = m - 3, m + 3 end
-	return minX, minY, maxX, maxY
-end
-
-local function headBounds(cam, head)
-	if not head then return nil end
-	local cf, sz = head.CFrame, head.Size
-	local hx, hy, hz = sz.X / 2, sz.Y / 2, sz.Z / 2
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-	for sx = -1, 1, 2 do
-		for sy = -1, 1, 2 do
-			for sz2 = -1, 1, 2 do
-				local v = project(cam, cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz2 * hz)))
-				if v and v.Z > 0 then
-					minX = math.min(minX, v.X); maxX = math.max(maxX, v.X)
-					minY = math.min(minY, v.Y); maxY = math.max(maxY, v.Y)
-				end
-			end
+		local legs = {{c.LeftUpperLeg, c.LeftLowerLeg, c.LeftFoot, lt, -1}, {c.RightUpperLeg, c.RightLowerLeg, c.RightFoot, lt, 1}}
+		for _, l in legs do
+			add(sideOf(l[4], l[5], -1), topOf(l[1])); add(bottomOf(l[1]), topOf(l[2])); add(bottomOf(l[2]), centerOf(l[3]))
 		end
+	else
+		local t = c.Torso or c.UpperTorso
+		add(centerOf(c.Head), topOf(t))
+		add(sideOf(t, -1, 1), topOf(c.LeftArm)); add(bottomOf(c.LeftArm), centerOf(c.LeftArm))
+		add(sideOf(t, 1, 1), topOf(c.RightArm)); add(bottomOf(c.RightArm), centerOf(c.RightArm))
+		add(sideOf(t, -1, -1), topOf(c.LeftLeg)); add(bottomOf(c.LeftLeg), centerOf(c.LeftLeg))
+		add(sideOf(t, 1, -1), topOf(c.RightLeg)); add(bottomOf(c.RightLeg), centerOf(c.RightLeg))
 	end
-	if minX == math.huge then return nil end
-	return (minX + maxX) / 2, (minY + maxY) / 2, math.max(3, (maxX - minX) / 2, (maxY - minY) / 2)
+	return seg
 end
 
 local function shouldShow(player, myTeam)
@@ -234,58 +214,41 @@ local function shouldShow(player, myTeam)
 	return true
 end
 
-local function skeletonWorld(char, humanoid)
-	local seg = {}
-	local function add(a, b) if a and b then seg[#seg + 1] = {a, b} end end
-	local head = part(char, "Head")
-	if humanoid.RigType == Enum.HumanoidRigType.R15 or part(char, "UpperTorso") then
-		local ut, lt = part(char, "UpperTorso"), part(char, "LowerTorso")
-		local lua, lla, lh = part(char, "LeftUpperArm"), part(char, "LeftLowerArm"), part(char, "LeftHand")
-		local rua, rla, rh = part(char, "RightUpperArm"), part(char, "RightLowerArm"), part(char, "RightHand")
-		local lul, lll, lf = part(char, "LeftUpperLeg"), part(char, "LeftLowerLeg"), part(char, "LeftFoot")
-		local rul, rll, rf = part(char, "RightUpperLeg"), part(char, "RightLowerLeg"), part(char, "RightFoot")
-		add(centerOf(head), topOf(ut)); add(bottomOf(ut), topOf(lt))
-		add(sideOf(ut, -1, 1), topOf(lua)); add(bottomOf(lua), topOf(lla)); add(bottomOf(lla), centerOf(lh))
-		add(sideOf(ut, 1, 1), topOf(rua)); add(bottomOf(rua), topOf(rla)); add(bottomOf(rla), centerOf(rh))
-		add(sideOf(lt, -1, -1), topOf(lul)); add(bottomOf(lul), topOf(lll)); add(bottomOf(lll), centerOf(lf))
-		add(sideOf(lt, 1, -1), topOf(rul)); add(bottomOf(rul), topOf(rll)); add(bottomOf(rll), centerOf(rf))
-	else
-		local torso = part(char, "Torso") or part(char, "UpperTorso")
-		local la, ra = part(char, "LeftArm"), part(char, "RightArm")
-		local ll, rl = part(char, "LeftLeg"), part(char, "RightLeg")
-		add(centerOf(head), topOf(torso))
-		add(sideOf(torso, -1, 1), topOf(la)); add(bottomOf(la), centerOf(la))
-		add(sideOf(torso, 1, 1), topOf(ra)); add(bottomOf(ra), centerOf(ra))
-		add(sideOf(torso, -1, -1), topOf(ll)); add(bottomOf(ll), centerOf(ll))
-		add(sideOf(torso, 1, -1), topOf(rl)); add(bottomOf(rl), centerOf(rl))
-	end
-	return seg
-end
+local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
+	local rootScreen = c.root and project(cam, c.root.Position) or nil
+	local headScreen = c.head and project(cam, c.head.Position) or nil
+	if not rootScreen or rootScreen.Z <= 0 then return false end
 
-local function paintEsp(e, cam, char, humanoid, player, col, minX, minY, maxX, maxY, hp, vp)
-	local w, h = math.max(3, maxX - minX), math.max(3, maxY - minY)
+	local topY = headScreen and headScreen.Y - 10 or rootScreen.Y - 45
+	local bottomY = rootScreen.Y + 28
+	local hpx = math.clamp(bottomY - topY, math.clamp(500 / math.max(dist, 8), 12, 34), 160)
+	local wpx = math.clamp(hpx * 0.42, 10, 72)
+	local cx = headScreen and (headScreen.X + rootScreen.X) / 2 or rootScreen.X
+	local minX, maxX = cx - wpx / 2, cx + wpx / 2
+	local minY, maxY = topY, topY + hpx
+
 	local tl, tr = Vector2.new(minX, minY), Vector2.new(maxX, minY)
 	local bl, br = Vector2.new(minX, maxY), Vector2.new(maxX, maxY)
 	local corners = {{tl, tr}, {tr, br}, {br, bl}, {bl, tl}}
 	for i = 1, BOX_SEGMENTS do
-		local l = lineIn(e.box, i, 2, 10)
-		drawLine(l, corners[i][1], corners[i][2], col)
+		drawLine(lineIn(e.box, i, 2, 10), corners[i][1], corners[i][2], col)
 	end
 
-	local seg = skeletonWorld(char, humanoid)
+	local seg = skeletonWorld(c)
 	for i = 1, #seg do
 		local a, b = project(cam, seg[i][1]), project(cam, seg[i][2])
 		local l = lineIn(e.skel, i, 2, 12)
-		if a and b and a.Z > 0 and b.Z > 0 then drawLine(l, a, b, col) else hide(l) end
+		if a and b and a.Z > 0 and b.Z > 0 then drawLine(l, Vector2.new(a.X, a.Y), Vector2.new(b.X, b.Y), col) else hide(l) end
 	end
 	for i = #seg + 1, #e.skel do hide(e.skel[i]) end
 
-	local hx, hy, hr = headBounds(cam, part(char, "Head"))
-	if hx then
+	local radius = math.clamp(450 / math.max(dist, 8), 3, 11)
+	if headScreen and headScreen.Z > 0 then
+		local hc = Vector2.new(headScreen.X, headScreen.Y)
 		local prev
 		for i = 1, HEAD_SEGMENTS do
 			local a = (i - 1) / HEAD_SEGMENTS * math.pi * 2
-			local p = Vector2.new(hx + math.cos(a) * hr, hy + math.sin(a) * hr)
+			local p = Vector2.new(hc.X + math.cos(a) * radius, hc.Y + math.sin(a) * radius)
 			local l = lineIn(e.head, i, 2, 14)
 			if prev then drawLine(l, prev, p, col) else hide(l) end
 			prev = p
@@ -295,17 +258,15 @@ local function paintEsp(e, cam, char, humanoid, player, col, minX, minY, maxX, m
 	end
 
 	local barY = math.min(vp.Y - 6, maxY + 3)
-	local fillW = math.max(2, w * hp)
-	e.hpBack = singleLine(e.hpBack, 5, 9)
+	local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
+	e.hpBack = singleLine(e.hpBack, 4, 9)
 	drawLine(e.hpBack, Vector2.new(minX, barY), Vector2.new(maxX, barY), Color3.fromRGB(0, 0, 0))
-	e.hpFill = singleLine(e.hpFill, 3, 11)
-	drawLine(e.hpFill, Vector2.new(minX, barY), Vector2.new(minX + fillW, barY), col)
+	e.hpFill = singleLine(e.hpFill, 2, 11)
+	drawLine(e.hpFill, Vector2.new(minX, barY), Vector2.new(minX + math.max(2, wpx * hp), barY), col)
 
 	if not e.name then
 		e.name = newDraw("Text")
-		set(e.name, "Size", 12)
-		set(e.name, "ZIndex", 13)
-		set(e.name, "Outline", true)
+		set(e.name, "Size", 12); set(e.name, "ZIndex", 13); set(e.name, "Outline", true)
 	end
 	set(e.name, "Visible", true)
 	set(e.name, "Position", Vector2.new(minX, math.max(0, minY - 16)))
@@ -314,9 +275,13 @@ local function paintEsp(e, cam, char, humanoid, player, col, minX, minY, maxX, m
 
 	if not e.dist then
 		e.dist = newDraw("Text")
-		set(e.dist, "Size", 11)
-		set(e.dist, "ZIndex", 13)
+		set(e.dist, "Size", 11); set(e.dist, "ZIndex", 13)
 	end
+	set(e.dist, "Visible", true)
+	set(e.dist, "Position", Vector2.new(maxX - 48, math.max(0, minY - 16)))
+	set(e.dist, "Color", col)
+	setText(e.dist, math.floor(dist + 0.5) .. "m")
+	return true
 end
 
 local function updateEsp()
@@ -325,11 +290,13 @@ local function updateEsp()
 	if not cam then return end
 	local vp = cam.ViewportSize
 	local myChar = lp and lp.Character or nil
-	local myRoot = rootOf(myChar, myChar and myChar:FindFirstChildOfClass("Humanoid"))
+	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid") or nil
+	local myRoot = rootOf(myChar, myHum)
 	local myTeam = lp and lp.Team or nil
-	local alive, visible = {}, 0
 
-	local list = {}
+	for _, e in entries do hideEntry(e) end
+
+	local list, alive = {}, {}
 	for _, p in Players:GetPlayers() do
 		if p ~= lp then
 			local char = p.Character
@@ -337,38 +304,25 @@ local function updateEsp()
 			if char and humanoid and humanoid.Health > 0 then
 				alive[p] = true
 				if shouldShow(p, myTeam) then
-					local root = rootOf(char, humanoid)
-					local dist = myRoot and root and (myRoot.Position - root.Position).Magnitude or 0
-					if root and dist <= MAX_DISTANCE then list[#list + 1] = {p, char, humanoid, root, dist} end
+					local c = cacheParts(getEntry(entries, p), char, humanoid)
+					if c.root then
+						local dist = myRoot and (myRoot.Position - c.root.Position).Magnitude or 0
+						if dist <= MAX_DISTANCE then list[#list + 1] = {p, humanoid, c, dist} end
+					end
 				end
 			end
 		end
 	end
-	table.sort(list, function(a, b) return a[5] < b[5] end)
-
+	table.sort(list, function(a, b) return a[4] < b[4] end)
 	for i = 1, math.min(#list, MAX_DRAWN) do
-		local p, char, humanoid, root, dist = list[i][1], list[i][2], list[i][3], list[i][4], list[i][5]
-		local minX, minY, maxX, maxY = bodyBounds(cam, char, root)
-		local e = getEntry(entries, p)
-		if not minX then
-			hideEntry(e)
-		else
-			local col = (myTeam and p.Team and p.Team == myTeam) and TEAM_COLOR or ENEMY_COLOR
-			local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-			paintEsp(e, cam, char, humanoid, p, col, minX, minY, maxX, maxY, hp, vp)
-			set(e.dist, "Visible", true)
-			set(e.dist, "Position", Vector2.new(maxX - 48, math.max(0, minY - 16)))
-			set(e.dist, "Color", col)
-			setText(e.dist, math.floor(dist + 0.5) .. "m")
-			visible = visible + 1
-		end
+		local item = list[i]
+		local e = getEntry(entries, item[1])
+		pcall(paintEsp, e, cam, item[1], item[2], item[3], ((myTeam and item[1].Team and item[1].Team == myTeam) and TEAM_COLOR or ENEMY_COLOR), item[4], vp)
 	end
 	for p, e in entries do
 		if not alive[p] then destroyEntry(e); entries[p] = nil end
 	end
-	lastVisible = visible
 end
-lastVisible = 0
 
 local crossLines = {}
 for i = 1, 6 do
@@ -412,7 +366,7 @@ local function applyAim()
 			local char = p.Character
 			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 			if char and humanoid and humanoid.Health > 0 then
-				local tpart = part(char, "Head") or rootOf(char, humanoid)
+				local tpart = char:FindFirstChild("Head") or rootOf(char, humanoid)
 				if tpart then
 					local delta = tpart.Position - origin
 					if delta.Magnitude > 0 and delta.Magnitude <= MAX_DISTANCE then
@@ -485,8 +439,11 @@ local inputEndConn = UIS.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton3 then aiming = false end
 end)
 
+local espTick = 0
 local espConn, crossConn, aimConn
 espConn = RunService.RenderStepped:Connect(function()
+	espTick = espTick + 1
+	if espTick % 2 ~= 0 then return end
 	local ok, err = pcall(updateEsp)
 	if ok then
 		hide(debugText)
