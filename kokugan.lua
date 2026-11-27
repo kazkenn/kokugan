@@ -3004,22 +3004,22 @@ quick,'flash',16,260-18-16,17,SUBTLE)local tiles={{'Cmds','apps',Color3.fromRGB(
 'Scripts','code',Color3.fromRGB(38,28,62),Color3.fromRGB(168,120,255),function()
 _nvL.setActiveTab(5,true)end},{'ESP','eye',Color3.fromRGB(62,20,24),Color3.
 fromRGB(255,96,96),function()local api=_G._nvUniversalEsp if api and type(api.
-run)=='function'then api.run()elseif _nvL.notify then _nvL.notify(
-'Universal ESP','The overlay is still loading.',3)end end},{'Discord','discord',
-Color3.fromRGB(14,46,40),Color3.fromRGB(56,224,186),function()pcall(function()(
-setclipboard or toclipboard)('https://kokugan.wtf')end)if _nvL.notify then _nvL.
-notify('Discord','Link copied',4)end end}}for n,t in tiles do local b=kit.
-softButton(quick,18+(n-1)*60,46,54,109,t[5],t[3],18)kit.icon(b,t[2],20,17,14,t[4
-]).ZIndex=22 kit.text(b,t[1],Enum.Font.GothamBold,12,C.TEXT,3,109-14-16,48,16,
-Enum.TextXAlignment.Center).ZIndex=22 end local music=kit.card(deck,'NowPlaying'
-,'bl',244,187,260,173)kit.text(music,'Now playing',Enum.Font.GothamBold,14,C.
-TEXT,18,16,200,18)kit.icon(music,'note',16,260-18-16,17,SUBTLE)local cover=
-createInstance('ImageLabel',{Parent=music,Position=UDim2.fromOffset(18,46),Size=
-UDim2.fromOffset(56,56),ScaleType=Enum.ScaleType.Crop,BackgroundColor3=Color3.
-fromRGB(40,40,44),BorderSizePixel=0,ZIndex=20})createInstance('UICorner',{Parent
-=cover,CornerRadius=UDim.new(0,12)})local coverMark=kit.icon(cover,'note',22,17,
-17,SUBTLE)local songTitle=kit.text(music,'Nothing playing',Enum.Font.GothamBold,
-14,C.TEXT,86,54,156,18)local songArtist=kit.text(music,
+run)=='function'then api.run()elseif _nvL.notify then _nvL.notify('Kokugan Menu'
+,'The overlay is still loading.',3)end end},{'Discord','discord',Color3.fromRGB(
+14,46,40),Color3.fromRGB(56,224,186),function()pcall(function()(setclipboard or
+toclipboard)('https://kokugan.wtf')end)if _nvL.notify then _nvL.notify('Discord'
+,'Link copied',4)end end}}for n,t in tiles do local b=kit.softButton(quick,18+(n
+-1)*60,46,54,109,t[5],t[3],18)kit.icon(b,t[2],20,17,14,t[4]).ZIndex=22 kit.text(
+b,t[1],Enum.Font.GothamBold,12,C.TEXT,3,109-14-16,48,16,Enum.TextXAlignment.
+Center).ZIndex=22 end local music=kit.card(deck,'NowPlaying','bl',244,187,260,
+173)kit.text(music,'Now playing',Enum.Font.GothamBold,14,C.TEXT,18,16,200,18)kit
+.icon(music,'note',16,260-18-16,17,SUBTLE)local cover=createInstance(
+'ImageLabel',{Parent=music,Position=UDim2.fromOffset(18,46),Size=UDim2.
+fromOffset(56,56),ScaleType=Enum.ScaleType.Crop,BackgroundColor3=Color3.fromRGB(
+40,40,44),BorderSizePixel=0,ZIndex=20})createInstance('UICorner',{Parent=cover,
+CornerRadius=UDim.new(0,12)})local coverMark=kit.icon(cover,'note',22,17,17,
+SUBTLE)local songTitle=kit.text(music,'Nothing playing',Enum.Font.GothamBold,14,
+C.TEXT,86,54,156,18)local songArtist=kit.text(music,
 'Pick a song from your library',Enum.Font.GothamMedium,12,SUBTLE,86,73,156,16)
 local playIcon local controls={}for n,spec in{{'previous',function()if _G.
 _nv_mp3Prev then pcall(_G._nv_mp3Prev)end end},{'play',function()if _G.
@@ -9147,10 +9147,10 @@ Connect(activate)return button,title,sub end local commands,commandTitle=action(
 false)end)commandTitle.Size=UDim2.new(1,-146,0,24)local commandBadge=text(
 commands,'CommandCount','',22,C.TEXT,UDim2.new(1,-82,0,16),UDim2.fromOffset(68,
 26))commandBadge.Font=Enum.Font.GothamBold commandBadge.TextXAlignment=Enum.
-TextXAlignment.Right local espTile,espTitle=action('ESP','Universal overlay',
-'eye',0.42,0.3,function()local api=_G._nvUniversalEsp if api and type(api.run)==
-'function'then api.run()elseif _nvL.notify then _nvL.notify('Universal ESP',
-'The overlay is still loading.',3)end end)espTitle.Text='Universal ESP'espTitle.
+TextXAlignment.Right local espTile,espTitle=action('ESP','Kokugan Menu','eye',
+0.42,0.3,function()local api=_G._nvUniversalEsp if api and type(api.run)==
+'function'then api.run()elseif _nvL.notify then _nvL.notify('Kokugan Menu',
+'The overlay is still loading.',3)end end)espTitle.Text='Kokugan Menu'espTitle.
 TextSize=15 action('Discord','kokugan.wtf','discord',0.72,0.28,function()local
 copy=type(setclipboard)=='function'and setclipboard or(type(toclipboard)==
 'function'and toclipboard)local ok=copy and pcall(copy,'https://kokugan.wtf')
@@ -14695,48 +14695,48 @@ env.players local runService=env.runService local screen=env.screen local tween=
 env.tween local userInputService=env.userInputService if type(_G._nvUniversalEsp
 )=='table'then return _G._nvUniversalEsp end local CONFIG_FILE=
 'Kokugan/universal_esp.json'local hs=game:GetService('HttpService')local
-DEFAULT_COLORS={box={255,80,80},name={255,140,140},distance={235,110,110},health
-={90,225,130},tracer={255,80,80},skeleton={255,150,60},fov={230,30,30},npc={255,
-80,80}}local state={enabled=false,fov=false,boxes=true,names=true,health=true,
-tracers=true,skeleton=false,teamCheck=true,teamColors=false,visibleOnly=false,
-npcs=false,distance=true,fovSize=160,maxDistance=300,boxThickness=1.5,colors=
+DEFAULT_COLORS={box={255,80,80},fill={120,20,26},name={255,140,140},distance={
+235,110,110},health={90,225,130},snapline={255,80,80},skeleton={255,150,60},head
+={255,220,80},offscreen={255,80,80},npc={255,80,80}}local state={enabled=false,
+boxes=true,filledBox=true,names=true,distance=true,health=true,hitmarker=false,
+offscreen=true,skeleton=false,head=true,snaplines=true,teamCheck=true,teamColors
+=false,visibleOnly=false,npcs=false,maxDistance=300,boxThickness=1.5,colors=
 DEFAULT_COLORS}local API={}local setters={}local panel,colorPicker,overlay,
-container,fovRing local entries={}local conns={}local scanAcc,renderAcc=0,0
-local saveToken=0 local swatchButtons={}local RENDER_STEP=1/30 local rayParams=
+container,hitmark local entries={}local conns={}local scanAcc,renderAcc=0,0
+local saveToken=0 local swatchButtons={}local RENDER_STEP=1/24 local rayParams=
 RaycastParams.new()rayParams.FilterType=Enum.RaycastFilterType.Exclude local
-lastRayChar=nil local lastFovVisible,lastFovSize,lastFovColor=nil,nil,nil local
-colorCache={}local function themeColor()if typeof(_G._nv_themeColor)=='Color3'
-then return _G._nv_themeColor end return C.ACCENT or Color3.fromRGB(230,30,30)
-end local function refreshColorCache()for key,rgb in state.colors do colorCache[
-key]=Color3.fromRGB(rgb[1],rgb[2],rgb[3])end end local function colorOf(key)
-return colorCache[key]or Color3.fromRGB(255,80,80)end local function loadConfig(
-)if not(type(isfile)=='function'and type(readfile)=='function')then return end
-local ok,data=pcall(function()return isfile(CONFIG_FILE)and hs:JSONDecode(
-readfile(CONFIG_FILE))or nil end)if not(ok and type(data)=='table')then return
-end for key,value in data do if key=='colors'and type(value)=='table'then for
-colorKey,rgb in value do if state.colors[colorKey]and type(rgb)=='table'and#rgb
-==3 then state.colors[colorKey]={math.clamp(math.floor(tonumber(rgb[1])or 255),0
-,255),math.clamp(math.floor(tonumber(rgb[2])or 255),0,255),math.clamp(math.
-floor(tonumber(rgb[3])or 255),0,255)}end end elseif state[key]~=nil and type(
-state[key])==type(value)then state[key]=value end end end local function
-saveConfig()if type(writefile)~='function'then return end pcall(function()if
-type(isfolder)=='function'and not isfolder('Kokugan')then makefolder('Kokugan')
-end writefile(CONFIG_FILE,hs:JSONEncode(state))end)end loadConfig()
-refreshColorCache()state.enabled=false local function saveConfigSoon()saveToken
-+=1 local mine=saveToken task.delay(0.4,function()if mine==saveToken then
-saveConfig()end end)end local function hsvToRgb(h,s,v)s,v=s/100,v/100 local c=v*
-s local x=c*(1-math.abs((h/60)%2-1))local m=v-c local r,g,b if h<60 then r,g,b=c
-,x,0 elseif h<120 then r,g,b=x,c,0 elseif h<180 then r,g,b=0,c,x elseif h<240
-then r,g,b=0,x,c elseif h<300 then r,g,b=x,0,c else r,g,b=c,0,x end return{math.
-floor((r+m)*255+0.5),math.floor((g+m)*255+0.5),math.floor((b+m)*255+0.5)}end
-local function rgbToHsv(rgb)local r,g,b=rgb[1]/255,rgb[2]/255,rgb[3]/255 local
-mx,mn=math.max(r,g,b),math.min(r,g,b)local d=mx-mn local h=0 if d>0 then if mx==
-r then h=60*((g-b)/d%6)elseif mx==g then h=60*((b-r)/d+2)else h=60*((r-g)/d+4)
-end end if h<0 then h+=360 end return math.floor(h+0.5),math.floor((mx>0 and d/
-mx or 0)*100+0.5),math.floor(mx*100+0.5)end local refreshColorSwatches=function(
-)end local applyLiveColors=function()end local function notify(title,text)if
-_nvL and type(_nvL.notify)=='function'then pcall(_nvL.notify,title,text,3)end
-end local R15_BONES={{'Head','UpperTorso'},{'UpperTorso','LowerTorso'},{
+lastRayChar=nil local colorCache={}local function themeColor()if typeof(_G.
+_nv_themeColor)=='Color3'then return _G._nv_themeColor end return C.ACCENT or
+Color3.fromRGB(230,30,30)end local function refreshColorCache()for key,rgb in
+state.colors do colorCache[key]=Color3.fromRGB(rgb[1],rgb[2],rgb[3])end end
+local function colorOf(key)return colorCache[key]or Color3.fromRGB(255,80,80)end
+local function loadConfig()if not(type(isfile)=='function'and type(readfile)==
+'function')then return end local ok,data=pcall(function()return isfile(
+CONFIG_FILE)and hs:JSONDecode(readfile(CONFIG_FILE))or nil end)if not(ok and
+type(data)=='table')then return end for key,value in data do if key=='colors'and
+type(value)=='table'then for colorKey,rgb in value do if state.colors[colorKey]
+and type(rgb)=='table'and#rgb==3 then state.colors[colorKey]={math.clamp(math.
+floor(tonumber(rgb[1])or 255),0,255),math.clamp(math.floor(tonumber(rgb[2])or
+255),0,255),math.clamp(math.floor(tonumber(rgb[3])or 255),0,255)}end end elseif
+state[key]~=nil and type(state[key])==type(value)then state[key]=value end end
+end local function saveConfig()if type(writefile)~='function'then return end
+pcall(function()if type(isfolder)=='function'and not isfolder('Kokugan')then
+makefolder('Kokugan')end writefile(CONFIG_FILE,hs:JSONEncode(state))end)end
+loadConfig()refreshColorCache()state.enabled=false local function saveConfigSoon
+()saveToken+=1 local mine=saveToken task.delay(0.4,function()if mine==saveToken
+then saveConfig()end end)end local function hsvToRgb(h,s,v)s,v=s/100,v/100 local
+c=v*s local x=c*(1-math.abs((h/60)%2-1))local m=v-c local r,g,b if h<60 then r,g
+,b=c,x,0 elseif h<120 then r,g,b=x,c,0 elseif h<180 then r,g,b=0,c,x elseif h<
+240 then r,g,b=0,x,c elseif h<300 then r,g,b=x,0,c else r,g,b=c,0,x end return{
+math.floor((r+m)*255+0.5),math.floor((g+m)*255+0.5),math.floor((b+m)*255+0.5)}
+end local function rgbToHsv(rgb)local r,g,b=rgb[1]/255,rgb[2]/255,rgb[3]/255
+local mx,mn=math.max(r,g,b),math.min(r,g,b)local d=mx-mn local h=0 if d>0 then
+if mx==r then h=60*((g-b)/d%6)elseif mx==g then h=60*((b-r)/d+2)else h=60*((r-g)
+/d+4)end end if h<0 then h+=360 end return math.floor(h+0.5),math.floor((mx>0
+and d/mx or 0)*100+0.5),math.floor(mx*100+0.5)end local refreshColorSwatches=
+function()end local applyLiveColors=function()end local function notify(title,
+text)if _nvL and type(_nvL.notify)=='function'then pcall(_nvL.notify,title,text,
+3)end end local R15_BONES={{'Head','UpperTorso'},{'UpperTorso','LowerTorso'},{
 'UpperTorso','LeftUpperArm'},{'LeftUpperArm','LeftLowerArm'},{'LeftLowerArm',
 'LeftHand'},{'UpperTorso','RightUpperArm'},{'RightUpperArm','RightLowerArm'},{
 'RightLowerArm','RightHand'},{'LowerTorso','LeftUpperLeg'},{'LeftUpperLeg',
@@ -14759,247 +14759,259 @@ and screen.Parent)or game:GetService('CoreGui')overlay=newGui('ScreenGui',{Name=
 'KokuganUniversalESP',IgnoreGuiInset=true,ResetOnSpawn=false,DisplayOrder=40,
 ZIndexBehavior=Enum.ZIndexBehavior.Sibling,Parent=host})container=newGui('Frame'
 ,{Parent=overlay,Name='Overlay',BackgroundTransparency=1,BorderSizePixel=0,Size=
-UDim2.fromScale(1,1)})fovRing=newGui('Frame',{Parent=container,Name='FovRing',
-BackgroundColor3=colorOf('fov'),BackgroundTransparency=1,BorderSizePixel=0,
-AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Visible=false
-,ZIndex=1})newGui('UICorner',{Parent=fovRing,CornerRadius=UDim.new(1,0)})local
-fovStroke=newGui('UIStroke',{Parent=fovRing,Color=colorOf('fov'),Thickness=1.5,
-Transparency=0.35,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})fovRing:
-SetAttribute('StrokeRef',fovStroke)return true end local function destroyEntry(
-entry)if entry.boxStroke and entry.boxStroke.Parent then entry.boxStroke:
-Destroy()end if entry.box then entry.box:Destroy()end for _,obj in entry.bones
-do if obj.Parent then obj:Destroy()end end for _,key in{'name','dist',
-'healthBack','healthFill','tracer'}do if entry[key]and entry[key].Parent then
-entry[key]:Destroy()end end end local function hideEntry(entry)if entry.box then
-entry.box.Visible=false end if entry.name then entry.name.Visible=false end if
-entry.dist then entry.dist.Visible=false end if entry.healthBack then entry.
-healthBack.Visible=false end if entry.healthFill then entry.healthFill.Visible=
-false end if entry.tracer then entry.tracer.Visible=false end for _,obj in entry
-.bones do obj.Visible=false end end local function createEntry(target)
+UDim2.fromScale(1,1)})hitmark=newGui('TextLabel',{Parent=container,Name=
+'Hitmarker',BackgroundTransparency=1,BorderSizePixel=0,AnchorPoint=Vector2.new(
+0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(38,38),Font=
+Enum.Font.GothamBold,Text='+',TextSize=24,TextColor3=colorOf('head'),
+TextStrokeTransparency=0.35,ZIndex=6,Visible=false})return true end
+local function destroyEntry(entry)for _,key in{'boxStroke','box','fill','name',
+'dist','healthBack','healthFill','snap','head','off'}do local obj=entry[key]if
+obj and obj.Parent then obj:Destroy()end end for _,obj in entry.bones do if obj.
+Parent then obj:Destroy()end end end local function hideEntry(entry)for _,key in
+{'box','fill','name','dist','healthBack','healthFill','snap','head','off'}do
+local obj=entry[key]if obj then obj.Visible=false end end for _,obj in entry.
+bones do obj.Visible=false end end local function createEntry(target)
 ensureOverlay()local entry={bones={}}entry.box=newGui('Frame',{Parent=container,
 Name='Box',BackgroundColor3=colorOf(target.isNpc and'npc'or'box'),
 BackgroundTransparency=1,BorderSizePixel=0,Visible=false,ZIndex=2})entry.
 boxStroke=newGui('UIStroke',{Parent=entry.box,Color=colorOf(target.isNpc and
 'npc'or'box'),Thickness=state.boxThickness,Transparency=0.08,ApplyStrokeMode=
-Enum.ApplyStrokeMode.Border})entry.name=makeText(container,'Name',12)entry.dist=
-makeText(container,'Distance',11,Enum.TextXAlignment.Right)entry.healthBack=
-newGui('Frame',{Parent=container,Name='HealthBack',BackgroundColor3=Color3.
-fromRGB(20,20,22),BackgroundTransparency=0.2,BorderSizePixel=0,Visible=false,
+Enum.ApplyStrokeMode.Border})entry.fill=makeLine(container,'Fill',1)entry.fill.
+BackgroundColor3=colorOf('fill')entry.name=makeText(container,'Name',12)entry.
+dist=makeText(container,'Distance',11,Enum.TextXAlignment.Right)entry.healthBack
+=newGui('Frame',{Parent=container,Name='HealthBack',BackgroundColor3=Color3.
+fromRGB(20,14,15),BackgroundTransparency=0.2,BorderSizePixel=0,Visible=false,
 ZIndex=3})entry.healthFill=newGui('Frame',{Parent=container,Name='HealthFill',
 BackgroundColor3=colorOf('health'),BackgroundTransparency=0.1,BorderSizePixel=0,
-Visible=false,ZIndex=4})entry.tracer=makeLine(container,'Tracer',1)entry.target=
-target entries[target.char]=entry return entry end local function scanTargets()
-if not state.enabled then return end local alive={}local myTeam=_nvL.lp and _nvL
-.lp.Team or nil local playerChars={}for _,p in players:GetPlayers()do if p~=_nvL
-.lp then local char=p.Character local humanoid=char and char:
-FindFirstChildOfClass('Humanoid')if char and humanoid and humanoid.Health>0 then
-playerChars[char]=true if not(state.teamCheck and myTeam and p.Team and p.Team==
-myTeam)then alive[char]=true if not entries[char]then local ok,color=pcall(
-function()return p.TeamColor.Color end)createEntry({char=char,humanoid=humanoid,
-name=p.DisplayName~=''and p.DisplayName or p.Name,teamColor=ok and typeof(color)
-=='Color3'and color or nil,isNpc=false})end end end end end if state.npcs then
-for _,obj in workspace:GetDescendants()do if obj:IsA('Humanoid')and obj.Health>0
-then local char=obj.Parent if char and char:IsA('Model')and not playerChars[char
-]then alive[char]=true if not entries[char]then createEntry({char=char,humanoid=
-obj,name=char.Name,teamColor=nil,isNpc=true})end end end end end for char,entry
-in entries do if not alive[char]then destroyEntry(entry)entries[char]=nil end
-end end local function projection(cam,position)local ok,screenPoint,onScreen=
-pcall(function()return cam:WorldToViewportPoint(position)end)if not ok then
-return nil,false end return screenPoint,onScreen end local function getBounds(
-cam,root,head)local center=projection(cam,root.Position)if not center or center.
-Z<=0 then return nil end local vp=cam.ViewportSize if center.X<-320 or center.X>
-vp.X+320 or center.Y<-320 or center.Y>vp.Y+320 then return nil end local
-topPoint=projection(cam,(head or root).Position+Vector3.new(0,0.45,0))local
-bottomPoint=projection(cam,root.Position-Vector3.new(0,0.95,0))local minY,maxY
-if topPoint and bottomPoint and topPoint.Z>0 and bottomPoint.Z>0 then minY,maxY=
-math.min(topPoint.Y,bottomPoint.Y),math.max(topPoint.Y,bottomPoint.Y)else local
-pad=42 minY,maxY=center.Y-pad,center.Y+pad end if maxY-minY<6 then local mid=(
-minY+maxY)/2 minY,maxY=mid-24,mid+24 end local halfWidth=math.clamp((maxY-minY)*
-0.3,10,72)local minX=center.X-halfWidth local maxX=center.X+halfWidth if maxX<-
-320 or minX>vp.X+320 or maxY<-320 or minY>vp.Y+320 then return nil end return
-math.floor(minX),math.floor(minY),math.floor(maxX),math.floor(maxY)end
-local function rootPartOf(target)if not target or not target.char then return
-nil end local humanoid=target.humanoid local root=humanoid and humanoid.RootPart
-or nil if root and root.Parent then return root end root=target.char:
-FindFirstChild('HumanoidRootPart')if root and root.Parent then return root end
-local torso=target.char:FindFirstChild('Torso')or target.char:FindFirstChild(
-'UpperTorso')if torso and torso.Parent then return torso end return target.char:
-FindFirstChildWhichIsA('BasePart')end local function visibleCheck(cam,head,char)
-local origin=cam.CFrame.Position local delta=head.Position-origin if delta.
-Magnitude<=0.1 then return true end local myChar=_nvL.lp and _nvL.lp.Character
-or nil if lastRayChar~=myChar then lastRayChar=myChar rayParams.
-FilterDescendantsInstances=myChar and{myChar}or{}end local ok,hit=pcall(function
-()return workspace:Raycast(origin,delta,rayParams)end)if not ok or not hit then
-return true end return hit.Instance and hit.Instance:IsDescendantOf(char)or
-false end local function setBone(line,cam,a,b,color)if not(a and b and a.Parent
-and b.Parent)then line.Visible=false return end local p1=projection(cam,a.
-Position)local p2=projection(cam,b.Position)if not(p1 and p2)or p1.Z<=0 or p2.Z
-<=0 then line.Visible=false return end local dx,dy=p2.X-p1.X,p2.Y-p1.Y local
-length=math.sqrt(dx*dx+dy*dy)if length<1 then line.Visible=false return end line
-.Visible=true line.BackgroundColor3=color line.Position=UDim2.fromOffset((p1.X+
-p2.X)/2,(p1.Y+p2.Y)/2)line.Size=UDim2.fromOffset(length,state.boxThickness)line.
-Rotation=math.deg(math.atan2(dy,dx))end local function paintBoneLines(entry,
-target,cam,color)local humanoid=target.humanoid local pairsList=humanoid and
-humanoid.RigType==Enum.HumanoidRigType.R15 and R15_BONES or R6_BONES for i,bone
-in entry.bones do if i>#pairsList then bone.Visible=false end end for i,pair in
-pairsList do local bone=entry.bones[i]if not bone or not bone.Parent then bone=
-makeLine(container,'Bone'..i,2)entry.bones[i]=bone end setBone(bone,cam,target.
-char:FindFirstChild(pair[1]),target.char:FindFirstChild(pair[2]),color)end end
-local function paintBounds(entry,minX,minY,maxX,maxY,color,health,isNpc)local
-width=math.max(2,maxX-minX)local height=math.max(2,maxY-minY)entry.box.Visible=
-true entry.box.Position=UDim2.fromOffset(minX,minY)entry.box.Size=UDim2.
-fromOffset(width,height)entry.boxStroke.Color=color entry.boxStroke.Thickness=
-state.boxThickness local labelY=math.max(0,minY-18)entry.name.Visible=state.
-names if state.names then entry.name.Position=UDim2.fromOffset(minX,labelY)entry
-.name.Size=UDim2.fromOffset(math.max(90,width),16)entry.name.TextColor3=colorOf(
-isNpc and'npc'or'name')end entry.dist.Visible=state.distance if state.distance
-then entry.dist.Position=UDim2.fromOffset(math.max(0,maxX-110),labelY)entry.dist
-.Size=UDim2.fromOffset(110,16)entry.dist.TextColor3=colorOf('distance')end entry
-.healthBack.Visible=state.health entry.healthFill.Visible=state.health if state.
-health then entry.healthBack.Position=UDim2.fromOffset(minX,math.max(0,minY-5))
-entry.healthBack.Size=UDim2.fromOffset(width,4)local fill=math.clamp(tonumber(
-health)or 0,0,1)entry.healthFill.Position=UDim2.fromOffset(minX,math.max(0,minY-
-5))entry.healthFill.Size=UDim2.fromOffset(math.max(1,width*fill),4)local
-healthColor=colorOf('health')if fill<0.35 then healthColor=healthColor:Lerp(
-Color3.fromRGB(255,60,60),0.65)end entry.healthFill.BackgroundColor3=healthColor
-end end local function updateFov()if not(fovRing and fovRing.Parent)then return
-end if lastFovVisible==state.fov and(not state.fov or lastFovSize==state.fovSize
-)then return end lastFovVisible,lastFovSize=state.fov,state.fovSize fovRing.
-Visible=state.fov if not state.fov then return end local size=state.fovSize*2
-fovRing.Size=UDim2.fromOffset(size,size)fovRing.Position=UDim2.fromScale(0.5,0.5
-)local stroke=fovRing:GetAttribute('StrokeRef')if stroke then local col=colorOf(
-'fov')if lastFovColor~=col then stroke.Color=col lastFovColor=col end end end
-local function update()local cam=workspace.CurrentCamera if not cam then return
-end local vp=cam.ViewportSize local myRoot=rootPartOf({char=_nvL.lp and _nvL.lp.
-Character,humanoid=_nvL.lp and _nvL.lp.Character and _nvL.lp.Character:
-FindFirstChildOfClass('Humanoid')})local origin=Vector2.new(vp.X/2,vp.Y)for char
-,entry in entries do local target=entry.target local humanoid=target and target.
-humanoid if not(char.Parent and humanoid and humanoid.Parent and humanoid.Health
->0)then hideEntry(entry)continue end local root=rootPartOf(target)local head=
-char:FindFirstChild('Head')or root if not(root and head)then hideEntry(entry)
-continue end local distance=myRoot and(myRoot.Position-root.Position).Magnitude
-or(cam.CFrame.Position-root.Position).Magnitude if state.maxDistance>0 and
-distance>state.maxDistance then hideEntry(entry)continue end if state.
-visibleOnly and not visibleCheck(cam,head,char)then hideEntry(entry)continue end
-local minX,minY,maxX,maxY=getBounds(cam,root,head)if not minX then hideEntry(
-entry)continue end local color=state.teamColors and not target.isNpc and target.
-teamColor or colorOf(target.isNpc and'npc'or'box')local health=humanoid.
-MaxHealth>0 and humanoid.Health/humanoid.MaxHealth or 0 paintBounds(entry,minX,
-minY,maxX,maxY,color,health,target.isNpc)local nameText=target.name..(state.
-health and('  '..math.max(0,math.floor(humanoid.Health))..' HP')or'')if entry.
-name.Text~=nameText then entry.name.Text=nameText end local distText=math.floor(
-distance+0.5)..'m'if entry.dist.Text~=distText then entry.dist.Text=distText end
-if state.skeleton then paintBoneLines(entry,target,cam,colorOf('skeleton'))else
-for _,bone in entry.bones do bone.Visible=false end end if state.tracers then
-local point=projection(cam,head.Position)if point and point.Z>0 then local
-targetPos=Vector2.new(point.X,point.Y)local delta=targetPos-origin local length=
-delta.Magnitude if length>2 then entry.tracer.Visible=true entry.tracer.
-BackgroundColor3=colorOf(target.isNpc and'npc'or'tracer')entry.tracer.Position=
-UDim2.fromOffset(origin.X+delta.X/2,origin.Y+delta.Y/2)entry.tracer.Size=UDim2.
-fromOffset(length,math.max(1,state.boxThickness))entry.tracer.Rotation=math.deg(
-math.atan2(delta.Y,delta.X))else entry.tracer.Visible=false end else entry.
-tracer.Visible=false end else entry.tracer.Visible=false end end updateFov()end
-local function startRender()if conns.render then return end ensureOverlay()
-scanAcc,renderAcc=0,0 conns.added=players.PlayerAdded:Connect(function()task.
-defer(scanTargets)end)conns.removing=players.PlayerRemoving:Connect(function(p)
-local char=p.Character if char and entries[char]then destroyEntry(entries[char])
-entries[char]=nil end end)conns.scan=runService.Heartbeat:Connect(function(dt)
-scanAcc+=dt if scanAcc>=(state.npcs and 0.7 or 0.35)then scanAcc=0 pcall(
-scanTargets)end end)conns.render=runService.RenderStepped:Connect(function(dt)
-renderAcc+=dt if renderAcc<RENDER_STEP then return end renderAcc=0 local ok,err=
-pcall(update)if not ok then warn('Kokugan ESP stopped: '..tostring(err))state.
-enabled=false pcall(stopRender)end end)pcall(scanTargets)end local function
-stopRender()for _,connection in conns do pcall(function()connection:Disconnect()
-end)end table.clear(conns)for _,entry in entries do destroyEntry(entry)end table
-.clear(entries)if overlay then overlay:Destroy()end overlay,container,fovRing=
-nil,nil,nil lastFovVisible,lastFovSize,lastFovColor=nil,nil,nil lastRayChar=nil
-end applyLiveColors=function()if fovRing and fovRing.Parent then local stroke=
-fovRing:GetAttribute('StrokeRef')if stroke then stroke.Color=colorOf('fov')end
-lastFovColor=nil end for _,entry in entries do local isNpc=entry.target and
-entry.target.isNpc or false if entry.boxStroke and entry.boxStroke.Parent then
-entry.boxStroke.Color=colorOf(isNpc and'npc'or'box')end if entry.name and entry.
-name.Parent then entry.name.TextColor3=colorOf(isNpc and'npc'or'name')end if
-entry.dist and entry.dist.Parent then entry.dist.TextColor3=colorOf('distance')
-end if entry.healthFill and entry.healthFill.Parent then entry.healthFill.
-BackgroundColor3=colorOf('health')end if entry.tracer and entry.tracer.Parent
-then entry.tracer.BackgroundColor3=colorOf(isNpc and'npc'or'tracer')end for _,
-bone in entry.bones do if bone and bone.Parent then bone.BackgroundColor3=
-colorOf('skeleton')end end end end function API.setColor(key,rgb,silent)if not
-state.colors[key]or type(rgb)~='table'or#rgb~=3 then return end state.colors[key
-]={math.clamp(math.floor(tonumber(rgb[1])or 0),0,255),math.clamp(math.floor(
-tonumber(rgb[2])or 0),0,255),math.clamp(math.floor(tonumber(rgb[3])or 0),0,255)}
-colorCache[key]=Color3.fromRGB(state.colors[key][1],state.colors[key][2],state.
-colors[key][3])applyLiveColors()refreshColorSwatches()if not silent then
-saveConfigSoon()end end function API.set(key,value,silent)if state[key]==nil
-then return end state[key]=value if key=='enabled'then if value then
-startRender()else stopRender()end if not silent then notify('Universal ESP',
-value and'Premium overlay enabled'or'Premium overlay disabled')end end if key==
-'enabled'and value and not silent then API.open()end local sync=setters[key]if
-sync then sync(value,false)end saveConfigSoon()end function API.getState()local
-copy={}for key,value in state do if key=='colors'then local colors={}for
-colorKey,rgb in value do colors[colorKey]={rgb[1],rgb[2],rgb[3]}end copy[key]=
-colors else copy[key]=value end end return copy end function API.openColor(key)
-if not panel then API.open()end end function API.open()if not panel then panel=
-makeFloatingPanel(300,930,0.18,0.42)panel.Name='UniversalEspPanel'local bar=
-makePanelTitleBar(panel,'Universal ESP',function()panel.Visible=false if
-colorPicker then colorPicker.Visible=false end end)if _cs and type(_cs.
-makePanelDraggable)=='function'then _cs.makePanelDraggable(panel,bar)end local K
-=_G._nv_popKit if not K then return end local body=K.body(panel)local W=268
-local function tile(x,y,tint,iconName,label,key,onText,offText)local setter=K.
-featureTile(body,x,y,117,84,{tint=tint,icon=iconName,label=label,onText=onText,
-offText=offText,default=state[key],callback=function(v)API.set(key,v)end})
-setters[key]=setter end tile(16,8,'red','esp','Universal ESP','enabled','Active'
-,'Off')tile(143,8,'blue','target','FOV ring','fov','Shown','Hidden')tile(16,100,
-'blue','square','Boxes','boxes')tile(143,100,'purple','person','Names','names')
-tile(16,192,'teal','heart','Health','health')tile(143,192,'orange',
-'locationarrow','Tracers','tracers')tile(16,284,'yellow','people','Skeleton',
-'skeleton')tile(143,284,'red','peopleteam','Team check','teamCheck','On','Off')
-tile(16,376,'purple','peopleteam','Team colors','teamColors','On','Off')tile(143
-,376,'blue','eye','Visible only','visibleOnly','On','Off')tile(16,468,'orange',
-'bot','NPC ESP','npcs','On','Off')tile(143,468,'teal','timer','Distance',
-'distance')setters.fovSize=K.slider(body,16,562,W,'FOV radius',60,360,state.
-fovSize,function(v)API.set('fovSize',v,true)end,function(v)return v..' px'end).
-setValue setters.maxDistance=K.slider(body,16,618,W,'Range',0,1000,state.
-maxDistance,function(v)API.set('maxDistance',v,true)end,function(v)return v==0
-and'Unlimited'or(v..' studs')end).setValue setters.boxThickness=K.slider(body,16
-,674,W,'Outline width',1,4,state.boxThickness,function(v)API.set('boxThickness',
-v,true)end,function(v)return v..' px'end).setValue local COLOR_KEYS={'box',
-'name','distance','health','tracer','skeleton','fov','npc'}local COLOR_LABELS={
-box='Box',name='Name',distance='Distance',health='Health',tracer='Tracer',
-skeleton='Skeleton',fov='FOV ring',npc='NPC'}local function swatch(parent,text,x
-,y,w,h,onClick,bg)local b=createInstance('TextButton',{Parent=parent,Name=
-'Swatch_'..text,Text=text,AutoButtonColor=false,BorderSizePixel=0,
-BackgroundColor3=bg or C.CARD,BackgroundTransparency=0.12,Position=UDim2.
-fromOffset(x,y),Size=UDim2.fromOffset(w,h),Font=Enum.Font.GothamBold,TextSize=11
-,TextColor3=Color3.fromRGB(245,245,245),TextStrokeTransparency=0.45,ZIndex=22})
-createInstance('UICorner',{Parent=b,CornerRadius=UDim.new(0,8)})local outline=
-createInstance('UIStroke',{Parent=b,Color=C.STROKE,Thickness=1,Transparency=0.35
-})pcall(function()outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border end)b.
-MouseButton1Click:Connect(onClick)return b end local colorCaption=K.caption(body
-,'COLORS',16,730,W)colorCaption.Font=Enum.Font.GothamBold colorCaption.
-TextColor3=C.TEXT for i,key in COLOR_KEYS do local col=(i-1)%2 local row=math.
-floor((i-1)/2)swatchButtons[key]=swatch(body,COLOR_LABELS[key],16+col*135,750+
-row*32,128,26,function()API.openColor(key)end,colorOf(key))end
-refreshColorSwatches=function()for key,b in swatchButtons do if b.Parent then b.
-BackgroundColor3=colorOf(key)end end end refreshColorSwatches()colorPicker=
-createInstance('Frame',{Parent=screen,Name='UniversalEspColorPicker',
-BackgroundColor3=C.PANEL,BackgroundTransparency=0.35,BorderSizePixel=0,
-AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.
-fromOffset(250,250),ZIndex=200,Visible=false})createInstance('UICorner',{Parent=
-colorPicker,CornerRadius=UDim.new(0,14)})local pickerStroke=createInstance(
-'UIStroke',{Parent=colorPicker,Color=C.STROKE,Thickness=1,Transparency=0.3})
-pcall(function()pickerStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border end)
-local pickTitle=createInstance('TextLabel',{Parent=colorPicker,Name='Title',
-BackgroundTransparency=1,BorderSizePixel=0,Position=UDim2.fromOffset(14,10),Size
-=UDim2.fromOffset(200,22),Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.
-TEXT,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=202})local preview=
-createInstance('Frame',{Parent=colorPicker,Name='Preview',BorderSizePixel=0,
-Position=UDim2.fromOffset(14,38),Size=UDim2.fromOffset(222,32),ZIndex=202})
-createInstance('UICorner',{Parent=preview,CornerRadius=UDim.new(0,8)})local
-previewStroke=createInstance('UIStroke',{Parent=preview,Color=C.STROKE,Thickness
-=1,Transparency=0.35})local function miniButton(text,x,y,w,h,onClick,bg)local b=
-createInstance('TextButton',{Parent=colorPicker,Name='Btn_'..text,Text=text,
-AutoButtonColor=false,BorderSizePixel=0,BackgroundColor3=bg or C.CARD,
+Visible=false,ZIndex=4})entry.snap=makeLine(container,'SnapLine',1)entry.head=
+newGui('Frame',{Parent=container,Name='Head',BackgroundColor3=colorOf('head'),
+BackgroundTransparency=0,BorderSizePixel=0,Visible=false,ZIndex=5})newGui(
+'UICorner',{Parent=entry.head,CornerRadius=UDim.new(1,0)})entry.off=newGui(
+'Frame',{Parent=container,Name='OffScreen',BackgroundColor3=colorOf('offscreen')
+,BackgroundTransparency=0,BorderSizePixel=0,Rotation=45,Visible=false,ZIndex=4})
+entry.target=target entries[target.char]=entry return entry end local function
+scanTargets()if not state.enabled then return end local alive={}local myTeam=
+_nvL.lp and _nvL.lp.Team or nil local playerChars={}for _,p in players:
+GetPlayers()do if p~=_nvL.lp then local char=p.Character local humanoid=char and
+char:FindFirstChildOfClass('Humanoid')if char and humanoid and humanoid.Health>0
+then playerChars[char]=true if not(state.teamCheck and myTeam and p.Team and p.
+Team==myTeam)then alive[char]=true if not entries[char]then local ok,color=
+pcall(function()return p.TeamColor.Color end)createEntry({char=char,humanoid=
+humanoid,name=p.DisplayName~=''and p.DisplayName or p.Name,teamColor=ok and
+typeof(color)=='Color3'and color or nil,isNpc=false})end end end end end if
+state.npcs then for _,obj in workspace:GetDescendants()do if obj:IsA('Humanoid')
+and obj.Health>0 then local char=obj.Parent if char and char:IsA('Model')and not
+playerChars[char]then alive[char]=true if not entries[char]then createEntry({
+char=char,humanoid=obj,name=char.Name,teamColor=nil,isNpc=true})end end end end
+end for char,entry in entries do if not alive[char]then destroyEntry(entry)
+entries[char]=nil end end end local function projection(cam,position)local ok,
+screenPoint,onScreen=pcall(function()return cam:WorldToViewportPoint(position)
+end)if not ok then return nil,false end return screenPoint,onScreen end
+local function getBounds(cam,root,head)local center=projection(cam,root.Position
+)if not center or center.Z<=0 then return nil end local vp=cam.ViewportSize if
+center.X<-320 or center.X>vp.X+320 or center.Y<-320 or center.Y>vp.Y+320 then
+return nil end local topPoint=projection(cam,(head or root).Position+Vector3.
+new(0,0.45,0))local bottomPoint=projection(cam,root.Position-Vector3.new(0,0.95,
+0))local minY,maxY if topPoint and bottomPoint and topPoint.Z>0 and bottomPoint.
+Z>0 then minY,maxY=math.min(topPoint.Y,bottomPoint.Y),math.max(topPoint.Y,
+bottomPoint.Y)else local pad=42 minY,maxY=center.Y-pad,center.Y+pad end if maxY-
+minY<6 then local mid=(minY+maxY)/2 minY,maxY=mid-24,mid+24 end local halfWidth=
+math.clamp((maxY-minY)*0.3,10,72)local minX=center.X-halfWidth local maxX=center
+.X+halfWidth if maxX<-320 or minX>vp.X+320 or maxY<-320 or minY>vp.Y+320 then
+return nil end return math.floor(minX),math.floor(minY),math.floor(maxX),math.
+floor(maxY)end local function rootPartOf(target)if not target or not target.char
+then return nil end local humanoid=target.humanoid local root=humanoid and
+humanoid.RootPart or nil if root and root.Parent then return root end root=
+target.char:FindFirstChild('HumanoidRootPart')if root and root.Parent then
+return root end local torso=target.char:FindFirstChild('Torso')or target.char:
+FindFirstChild('UpperTorso')if torso and torso.Parent then return torso end
+return target.char:FindFirstChildWhichIsA('BasePart')end local function
+visibleCheck(cam,head,char)local origin=cam.CFrame.Position local delta=head.
+Position-origin if delta.Magnitude<=0.1 then return true end local myChar=_nvL.
+lp and _nvL.lp.Character or nil if lastRayChar~=myChar then lastRayChar=myChar
+rayParams.FilterDescendantsInstances=myChar and{myChar}or{}end local ok,hit=
+pcall(function()return workspace:Raycast(origin,delta,rayParams)end)if not ok or
+not hit then return true end return hit.Instance and hit.Instance:
+IsDescendantOf(char)or false end local function setBone(line,cam,a,b,color)if
+not(a and b and a.Parent and b.Parent)then line.Visible=false return end local
+p1=projection(cam,a.Position)local p2=projection(cam,b.Position)if not(p1 and p2
+)or p1.Z<=0 or p2.Z<=0 then line.Visible=false return end local dx,dy=p2.X-p1.X,
+p2.Y-p1.Y local length=math.sqrt(dx*dx+dy*dy)if length<1 then line.Visible=false
+return end line.Visible=true line.BackgroundColor3=color line.Position=UDim2.
+fromOffset((p1.X+p2.X)/2,(p1.Y+p2.Y)/2)line.Size=UDim2.fromOffset(length,state.
+boxThickness)line.Rotation=math.deg(math.atan2(dy,dx))end local function
+paintBoneLines(entry,target,cam,color)local humanoid=target.humanoid local
+pairsList=humanoid and humanoid.RigType==Enum.HumanoidRigType.R15 and R15_BONES
+or R6_BONES for i,bone in entry.bones do if i>#pairsList then bone.Visible=false
+end end for i,pair in pairsList do local bone=entry.bones[i]if not bone or not
+bone.Parent then bone=makeLine(container,'Bone'..i,2)entry.bones[i]=bone end
+setBone(bone,cam,target.char:FindFirstChild(pair[1]),target.char:FindFirstChild(
+pair[2]),color)end end local function paintBounds(entry,minX,minY,maxX,maxY,
+color,health,isNpc)local width=math.max(2,maxX-minX)local height=math.max(2,maxY
+-minY)entry.box.Visible=state.boxes if state.boxes then entry.box.Position=UDim2
+.fromOffset(minX,minY)entry.box.Size=UDim2.fromOffset(width,height)entry.
+boxStroke.Color=color entry.boxStroke.Thickness=state.boxThickness end entry.
+fill.Visible=state.boxes and state.filledBox if entry.fill.Visible then entry.
+fill.Position=UDim2.fromOffset(minX,minY)entry.fill.Size=UDim2.fromOffset(width,
+height)entry.fill.BackgroundColor3=colorOf(isNpc and'npc'or'fill')entry.fill.
+BackgroundTransparency=0.74 end local labelY=math.max(0,minY-18)entry.name.
+Visible=state.names if state.names then entry.name.Position=UDim2.fromOffset(
+minX,labelY)entry.name.Size=UDim2.fromOffset(math.max(90,width),16)entry.name.
+TextColor3=colorOf(isNpc and'npc'or'name')end entry.dist.Visible=state.distance
+if state.distance then entry.dist.Position=UDim2.fromOffset(math.max(0,maxX-110)
+,labelY)entry.dist.Size=UDim2.fromOffset(110,16)entry.dist.TextColor3=colorOf(
+'distance')end entry.healthBack.Visible=state.health entry.healthFill.Visible=
+state.health if state.health then entry.healthBack.Position=UDim2.fromOffset(
+minX,math.max(0,minY-5))entry.healthBack.Size=UDim2.fromOffset(width,4)local
+fill=math.clamp(tonumber(health)or 0,0,1)entry.healthFill.Position=UDim2.
+fromOffset(minX,math.max(0,minY-5))entry.healthFill.Size=UDim2.fromOffset(math.
+max(1,width*fill),4)local healthColor=colorOf('health')if fill<0.35 then
+healthColor=healthColor:Lerp(Color3.fromRGB(255,60,60),0.65)end entry.healthFill
+.BackgroundColor3=healthColor end end local function update()local cam=workspace
+.CurrentCamera if not cam then return end local vp=cam.ViewportSize local myRoot
+=rootPartOf({char=_nvL.lp and _nvL.lp.Character,humanoid=_nvL.lp and _nvL.lp.
+Character and _nvL.lp.Character:FindFirstChildOfClass('Humanoid')})local origin=
+Vector2.new(vp.X/2,vp.Y)local closest=1e9 for char,entry in entries do local
+target=entry.target local humanoid=target and target.humanoid if not(char.Parent
+and humanoid and humanoid.Parent and humanoid.Health>0)then hideEntry(entry)
+continue end local root=rootPartOf(target)local head=char:FindFirstChild('Head')
+or root if not(root and head)then hideEntry(entry)continue end local distance=
+myRoot and(myRoot.Position-root.Position).Magnitude or(cam.CFrame.Position-root.
+Position).Magnitude if state.maxDistance>0 and distance>state.maxDistance then
+hideEntry(entry)continue end if state.visibleOnly and not visibleCheck(cam,head,
+char)then hideEntry(entry)continue end local center=projection(cam,root.Position
+)if not center or center.Z<=0 then hideEntry(entry)continue end if center.X<0 or
+center.X>vp.X or center.Y<0 or center.Y>vp.Y then hideEntry(entry)entry.off.
+Visible=state.offscreen if state.offscreen then entry.off.Position=UDim2.
+fromOffset(math.clamp(center.X,18,vp.X-18),math.clamp(center.Y,40,vp.Y-18))entry
+.off.BackgroundColor3=colorOf(target.isNpc and'npc'or'offscreen')end continue
+end local minX,minY,maxX,maxY=getBounds(cam,root,head)if not minX then
+hideEntry(entry)continue end local color=state.teamColors and not target.isNpc
+and target.teamColor or colorOf(target.isNpc and'npc'or'box')local health=
+humanoid.MaxHealth>0 and humanoid.Health/humanoid.MaxHealth or 0 paintBounds(
+entry,minX,minY,maxX,maxY,color,health,target.isNpc)local nameText=target.name..
+(state.health and('  '..math.max(0,math.floor(humanoid.Health))..' HP')or'')if
+entry.name.Text~=nameText then entry.name.Text=nameText end local distText=math.
+floor(distance+0.5)..'m'if entry.dist.Text~=distText then entry.dist.Text=
+distText end local screenPos=Vector2.new(center.X,center.Y)closest=math.min(
+closest,(screenPos-origin).Magnitude)entry.snap.Visible=state.snaplines if state
+.snaplines then local delta=screenPos-origin local length=delta.Magnitude if
+length>2 then entry.snap.Position=UDim2.fromOffset(origin.X+delta.X/2,origin.Y+
+delta.Y/2)entry.snap.Size=UDim2.fromOffset(length,math.max(1,state.boxThickness)
+)entry.snap.Rotation=math.deg(math.atan2(delta.Y,delta.X))entry.snap.
+BackgroundColor3=colorOf(target.isNpc and'npc'or'snapline')else entry.snap.
+Visible=false end end entry.head.Visible=state.head if state.head then local
+headPoint=projection(cam,head.Position)if headPoint and headPoint.Z>0 then entry
+.head.Position=UDim2.fromOffset(headPoint.X-3,headPoint.Y-3)entry.head.Size=
+UDim2.fromOffset(6,6)entry.head.BackgroundColor3=colorOf(target.isNpc and'npc'or
+'head')else entry.head.Visible=false end end if state.skeleton then
+paintBoneLines(entry,target,cam,colorOf('skeleton'))else for _,bone in entry.
+bones do bone.Visible=false end end end if hitmark then hitmark.Visible=state.
+hitmarker and closest<65 if hitmark.Visible then hitmark.TextColor3=colorOf(
+'head')end end end local function startRender()if conns.render then return end
+ensureOverlay()scanAcc,renderAcc=0,0 conns.added=players.PlayerAdded:Connect(
+function()task.defer(scanTargets)end)conns.removing=players.PlayerRemoving:
+Connect(function(p)local char=p.Character if char and entries[char]then
+destroyEntry(entries[char])entries[char]=nil end end)conns.scan=runService.
+Heartbeat:Connect(function(dt)scanAcc+=dt if scanAcc>=(state.npcs and 0.7 or
+0.35)then scanAcc=0 pcall(scanTargets)end end)conns.render=runService.
+RenderStepped:Connect(function(dt)renderAcc+=dt if renderAcc<RENDER_STEP then
+return end renderAcc=0 local ok,err=pcall(update)if not ok then warn(
+'Kokugan ESP stopped: '..tostring(err))state.enabled=false pcall(stopRender)end
+end)pcall(scanTargets)end local function stopRender()for _,connection in conns
+do pcall(function()connection:Disconnect()end)end table.clear(conns)for _,entry
+in entries do destroyEntry(entry)end table.clear(entries)if overlay then overlay
+:Destroy()end overlay,container,hitmark=nil,nil,nil lastRayChar=nil end
+applyLiveColors=function()if hitmark and hitmark.Parent then hitmark.TextColor3=
+colorOf('head')end for _,entry in entries do local isNpc=entry.target and entry.
+target.isNpc or false if entry.boxStroke and entry.boxStroke.Parent then entry.
+boxStroke.Color=colorOf(isNpc and'npc'or'box')end if entry.fill and entry.fill.
+Parent then entry.fill.BackgroundColor3=colorOf(isNpc and'npc'or'fill')end if
+entry.name and entry.name.Parent then entry.name.TextColor3=colorOf(isNpc and
+'npc'or'name')end if entry.dist and entry.dist.Parent then entry.dist.TextColor3
+=colorOf('distance')end if entry.healthFill and entry.healthFill.Parent then
+entry.healthFill.BackgroundColor3=colorOf('health')end if entry.snap and entry.
+snap.Parent then entry.snap.BackgroundColor3=colorOf(isNpc and'npc'or'snapline')
+end if entry.head and entry.head.Parent then entry.head.BackgroundColor3=
+colorOf(isNpc and'npc'or'head')end if entry.off and entry.off.Parent then entry.
+off.BackgroundColor3=colorOf(isNpc and'npc'or'offscreen')end for _,bone in entry
+.bones do if bone and bone.Parent then bone.BackgroundColor3=colorOf('skeleton')
+end end end end function API.setColor(key,rgb,silent)if not state.colors[key]or
+type(rgb)~='table'or#rgb~=3 then return end state.colors[key]={math.clamp(math.
+floor(tonumber(rgb[1])or 0),0,255),math.clamp(math.floor(tonumber(rgb[2])or 0),0
+,255),math.clamp(math.floor(tonumber(rgb[3])or 0),0,255)}colorCache[key]=Color3.
+fromRGB(state.colors[key][1],state.colors[key][2],state.colors[key][3])
+applyLiveColors()refreshColorSwatches()if not silent then saveConfigSoon()end
+end function API.set(key,value,silent)if state[key]==nil then return end state[
+key]=value if key=='enabled'then if value then startRender()else stopRender()end
+if not silent then notify('Kokugan Menu',value and'ESP overlay enabled'or
+'ESP overlay disabled')end end if key=='enabled'and value and not silent then
+API.open()end local sync=setters[key]if sync then sync(value,false)end
+saveConfigSoon()end function API.getState()local copy={}for key,value in state
+do if key=='colors'then local colors={}for colorKey,rgb in value do colors[
+colorKey]={rgb[1],rgb[2],rgb[3]}end copy[key]=colors else copy[key]=value end
+end return copy end function API.openColor(key)if not panel then API.open()if
+type(API.openColor)=='function'then API.openColor(key)end end end function API.
+open()if not panel then panel=makeFloatingPanel(300,990,0.18,0.42)panel.Name=
+'KokuganMenuEspPanel'local bar=makePanelTitleBar(panel,'Kokugan Menu',function()
+panel.Visible=false if colorPicker then colorPicker.Visible=false end end)if _cs
+and type(_cs.makePanelDraggable)=='function'then _cs.makePanelDraggable(panel,
+bar)end local K=_G._nv_popKit if not K then return end local body=K.body(panel)
+local W=268 local function tile(x,y,tint,iconName,label,key,onText,offText)local
+setter=K.featureTile(body,x,y,117,84,{tint=tint,icon=iconName,label=label,onText
+=onText,offText=offText,default=state[key],callback=function(v)API.set(key,v)end
+})setters[key]=setter end tile(16,8,'red','esp','Players ESP','enabled','Active'
+,'Off')tile(143,8,'purple','square','Filled Box','filledBox')tile(16,100,
+'purple','person','Names','names')tile(143,100,'teal','timer','Distance',
+'distance')tile(16,192,'teal','heart','Health','health')tile(143,192,'yellow',
+'target','Hitmarker','hitmarker')tile(16,284,'orange','locationarrow',
+'Off Screen','offscreen')tile(143,284,'yellow','people','Skeleton','skeleton')
+tile(16,376,'blue','target','Head','head')tile(143,376,'orange','locationarrow',
+'SnapLines','snaplines')tile(16,468,'red','peopleteam','Team check','teamCheck',
+'On','Off')tile(143,468,'purple','peopleteam','Team colors','teamColors','On',
+'Off')tile(16,560,'blue','eye','Visible only','visibleOnly','On','Off')tile(143,
+560,'orange','bot','NPC ESP','npcs','On','Off')setters.maxDistance=K.slider(body
+,16,652,W,'Range',0,1000,state.maxDistance,function(v)API.set('maxDistance',v,
+true)end,function(v)return v==0 and'Unlimited'or(v..' studs')end).setValue
+setters.boxThickness=K.slider(body,16,708,W,'Outline width',1,4,state.
+boxThickness,function(v)API.set('boxThickness',v,true)end,function(v)return v..
+' px'end).setValue local COLOR_KEYS={'box','fill','name','distance','health',
+'snapline','skeleton','head','offscreen','npc'}local COLOR_LABELS={box='Box',
+fill='Fill',name='Name',distance='Distance',health='Health',snapline='SnapLines'
+,skeleton='Skeleton',head='Head',offscreen='OffScreen',npc='NPC'}local function
+swatch(parent,text,x,y,w,h,onClick,bg)local b=createInstance('TextButton',{
+Parent=parent,Name='Swatch_'..text,Text=text,AutoButtonColor=false,
+BorderSizePixel=0,BackgroundColor3=bg or C.CARD,BackgroundTransparency=0.12,
+Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),Font=Enum.Font.
+GothamBold,TextSize=11,TextColor3=Color3.fromRGB(245,245,245),
+TextStrokeTransparency=0.45,ZIndex=22})createInstance('UICorner',{Parent=b,
+CornerRadius=UDim.new(0,8)})local outline=createInstance('UIStroke',{Parent=b,
+Color=C.STROKE,Thickness=1,Transparency=0.35})pcall(function()outline.
+ApplyStrokeMode=Enum.ApplyStrokeMode.Border end)b.MouseButton1Click:Connect(
+onClick)return b end local colorCaption=K.caption(body,'COLORS',16,764,W)
+colorCaption.Font=Enum.Font.GothamBold colorCaption.TextColor3=C.TEXT for i,key
+in COLOR_KEYS do local col=(i-1)%2 local row=math.floor((i-1)/2)swatchButtons[
+key]=swatch(body,COLOR_LABELS[key],16+col*135,784+row*32,128,26,function()API.
+openColor(key)end,colorOf(key))end refreshColorSwatches=function()for key,b in
+swatchButtons do if b.Parent then b.BackgroundColor3=colorOf(key)end end end
+refreshColorSwatches()colorPicker=createInstance('Frame',{Parent=screen,Name=
+'UniversalEspColorPicker',BackgroundColor3=C.PANEL,BackgroundTransparency=0.35,
+BorderSizePixel=0,AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,
+0.5),Size=UDim2.fromOffset(250,250),ZIndex=200,Visible=false})createInstance(
+'UICorner',{Parent=colorPicker,CornerRadius=UDim.new(0,14)})local pickerStroke=
+createInstance('UIStroke',{Parent=colorPicker,Color=C.STROKE,Thickness=1,
+Transparency=0.3})pcall(function()pickerStroke.ApplyStrokeMode=Enum.
+ApplyStrokeMode.Border end)local pickTitle=createInstance('TextLabel',{Parent=
+colorPicker,Name='Title',BackgroundTransparency=1,BorderSizePixel=0,Position=
+UDim2.fromOffset(14,10),Size=UDim2.fromOffset(200,22),Font=Enum.Font.GothamBold,
+TextSize=13,TextColor3=C.TEXT,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=202
+})local preview=createInstance('Frame',{Parent=colorPicker,Name='Preview',
+BorderSizePixel=0,Position=UDim2.fromOffset(14,38),Size=UDim2.fromOffset(222,32)
+,ZIndex=202})createInstance('UICorner',{Parent=preview,CornerRadius=UDim.new(0,8
+)})local previewStroke=createInstance('UIStroke',{Parent=preview,Color=C.STROKE,
+Thickness=1,Transparency=0.35})local function miniButton(text,x,y,w,h,onClick,bg
+)local b=createInstance('TextButton',{Parent=colorPicker,Name='Btn_'..text,Text=
+text,AutoButtonColor=false,BorderSizePixel=0,BackgroundColor3=bg or C.CARD,
 BackgroundTransparency=bg and 0.05 or 0.25,Position=UDim2.fromOffset(x,y),Size=
 UDim2.fromOffset(w,h),Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.TEXT,
 ZIndex=203})createInstance('UICorner',{Parent=b,CornerRadius=UDim.new(0,7)})b.
@@ -15030,7 +15042,7 @@ pickerStroke or not colorPicker.Parent then return end activeColorKey=key hsv[1]
 ,hsv[2],hsv[3]=rgbToHsv(state.colors[key])pickTitle.Text='COLOR  /  '..(
 COLOR_LABELS[key]or key)refreshHsv()colorPicker.Visible=true end local hint=K.
 caption(body,
-[[Tap a color tile to open the HSV picker. Colors save automatically.]],16,878,W
+[[Tap a color tile to open the HSV picker. Colors save automatically.]],16,950,W
 )hint.TextWrapped=true hint.Size=UDim2.fromOffset(W,28)if type(_nvL.applyThemeTo
 )=='function'then pcall(_nvL.applyThemeTo,panel)pcall(_nvL.applyThemeTo,
 colorPicker)end end if panel and panel.Parent then panel.Visible=true end end
@@ -26849,8 +26861,8 @@ __DARKLUA_BUNDLE_MODULES.cache.a7=v end return v.c end end do local function
 __modImpl()local CODE=
 [[if type(_G._nvUniversalEsp) == "table" and type(_G._nvUniversalEsp.run) == "function" then _G._nvUniversalEsp.run() end]]
 return function()return{provider='kokugan',id='universal-esp',slug=
-'universal-esp',title='Universal ESP',about=
-[[Built-in Kokugan script. A premium-style universal overlay with boxes, names, health, tracers, skeleton, team checks, NPC detection, FOV ring and adjustable range. Works in every game and opens its own control panel.]]
+'universal-esp',title='Kokugan Menu',about=
+[[Built-in Kokugan script. A premium-style universal overlay with filled boxes, names, distance, health, hitmarker, off-screen indicators, skeleton, head markers and SnapLines. Works in every game and opens the Kokugan Menu.]]
 ,author='Kokugan',authorVerified=true,game='Universal',updated=os.date(
 '!%Y-%m-%dT%H:%M:%SZ'),views=24800,executions=6100,likes=1840,saves=920,tags={
 'universal','esp','premium','default'},ui='Kokugan',key=false,verified=true,
