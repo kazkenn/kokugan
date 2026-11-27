@@ -14714,10 +14714,12 @@ return end local ok,data=pcall(function()return isfile(CONFIG_FILE)and hs:
 JSONDecode(readfile(CONFIG_FILE))or nil end)if not(ok and type(data)=='table')
 then return end for key,value in data do if key=='colors'and type(value)==
 'table'then for colorKey,rgb in value do if state.colors[colorKey]and type(rgb)
-=='table'and#rgb==3 then state.colors[colorKey]={rgb[1],rgb[2],rgb[3]}end end
-elseif state[key]~=nil and type(state[key])==type(value)then state[key]=value
-end end end local function saveConfig()if type(writefile)~='function'then return
-end pcall(function()if type(isfolder)=='function'and not isfolder('Kokugan')then
+=='table'and#rgb==3 then state.colors[colorKey]={math.clamp(math.floor(tonumber(
+rgb[1])or 255),0,255),math.clamp(math.floor(tonumber(rgb[2])or 255),0,255),math.
+clamp(math.floor(tonumber(rgb[3])or 255),0,255)}end end elseif state[key]~=nil
+and type(state[key])==type(value)then state[key]=value end end end
+local function saveConfig()if type(writefile)~='function'then return end pcall(
+function()if type(isfolder)=='function'and not isfolder('Kokugan')then
 makefolder('Kokugan')end writefile(CONFIG_FILE,hs:JSONEncode(state))end)end
 loadConfig()local function saveConfigSoon()saveToken+=1 local mine=saveToken
 task.delay(0.4,function()if mine==saveToken then saveConfig()end end)end

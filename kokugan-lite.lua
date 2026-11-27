@@ -56,7 +56,11 @@ local function loadConfig()
 		if k == "colors" and type(v) == "table" then
 			for key, rgb in v do
 				if type(state.colors[key]) == "table" and type(rgb) == "table" and #rgb == 3 then
-					state.colors[key] = {rgb[1], rgb[2], rgb[3]}
+					state.colors[key] = {
+						math.clamp(math.floor(tonumber(rgb[1]) or 255), 0, 255),
+						math.clamp(math.floor(tonumber(rgb[2]) or 255), 0, 255),
+						math.clamp(math.floor(tonumber(rgb[3]) or 255), 0, 255),
+					}
 				end
 			end
 		elseif state[k] ~= nil and type(state[k]) == type(v) then
