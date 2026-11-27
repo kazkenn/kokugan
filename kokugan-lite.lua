@@ -1,12 +1,9 @@
--- Kokugan Lite - minimal ESP + tiny control GUI. Xeno / Drawing API.
--- No config files, no HTTP, no external API.
-if type(getgenv) == "function" then
-	if getgenv()._KokuganLite then return end
-	getgenv()._KokuganLite = true
-else
-	if _G._KokuganLite then return end
-	_G._KokuganLite = true
-end
+-- Kokugan Lite - minimal ESP + tiny Drawing-based control GUI. Xeno / Drawing API.
+-- No Roblox GUI objects, no config files, no HTTP, no external API.
+local G = type(getgenv) == "function" and getgenv() or _G
+local old = G._KokuganLite
+if type(old) == "table" and type(old.stop) == "function" then pcall(old.stop) end
+G._KokuganLite = {stop = function() end}
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -48,8 +45,8 @@ if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
 	return
 end
 
-local function rgb(rgbTable)
-	return Color3.fromRGB(rgbTable[1], rgbTable[2], rgbTable[3])
+local function rgb(t)
+	return Color3.fromRGB(t[1], t[2], t[3])
 end
 
 local function enemyColor()
@@ -60,14 +57,31 @@ local function teamColor()
 	return rgb(PALETTE[state.teamIndex])
 end
 
-local function transparency()
+local function alphaValue()
 	return 1 - (math.clamp(state.opacity, 0, 10) / 10)
 end
 
+local function clearTable(t)
+	for k in pairs(t) do t[k] = nil end
+end
+
 local entries = {}
+local uiObjects = {}
+local buttons = {}
+local guiVisible = true
 local refreshGui = function() end
+local setGuiVisible = function() end
 
 local function newDraw(kind)
+	local ok, obj = pcall(function() return Drawing.new(kind) end)
+	if ok then
+		uiObjects[#uiObjects + 1] = obj
+		return obj
+	end
+	return nil
+end
+
+local function newEspDraw(kind)
 	local ok, obj = pcall(function() return Drawing.new(kind) end)
 	if ok then return obj end
 	return nil
@@ -89,46 +103,46 @@ end
 
 local function makeEntry()
 	local e = {}
-	local alpha = transparency()
+	local a = alphaValue()
 
-	e.box = newDraw("Square")
+	e.box = newEspDraw("Square")
 	if e.box then
 		pcall(function()
 			e.box.Thickness = 1
 			e.box.Filled = false
-			e.box.Transparency = alpha
+			e.box.Transparency = a
 			e.box.Visible = false
 		end)
 	end
-	e.name = newDraw("Text")
+	e.name = newEspDraw("Text")
 	if e.name then
 		pcall(function()
 			e.name.Size = 12
-			e.name.Transparency = alpha
+			e.name.Transparency = a
 			e.name.Visible = false
 		end)
 	end
-	e.dist = newDraw("Text")
+	e.dist = newEspDraw("Text")
 	if e.dist then
 		pcall(function()
 			e.dist.Size = 11
-			e.dist.Transparency = alpha
+			e.dist.Transparency = a
 			e.dist.Visible = false
 		end)
 	end
-	e.back = newDraw("Square")
+	e.back = newEspDraw("Square")
 	if e.back then
 		pcall(function()
 			e.back.Filled = true
-			e.back.Transparency = math.min(0.9, alpha + 0.15)
+			e.back.Transparency = math.min(0.9, a + 0.15)
 			e.back.Visible = false
 		end)
 	end
-	e.bar = newDraw("Square")
+	e.bar = newEspDraw("Square")
 	if e.bar then
 		pcall(function()
 			e.bar.Filled = true
-			e.bar.Transparency = alpha
+			e.bar.Transparency = a
 			e.bar.Visible = false
 		end)
 	end
@@ -195,7 +209,7 @@ local function update()
 	local myRoot = rootOf(myChar, myHumanoid)
 	local myTeam = lp and lp.Team or nil
 	local eColor, tColor = enemyColor(), teamColor()
-	local alpha = transparency()
+	local a = alphaValue()
 	local alive = {}
 
 	for _, player in Players:GetPlayers() do
@@ -227,14 +241,14 @@ local function update()
 								e.box.Position = Vector2.new(minX, minY)
 								e.box.Size = Vector2.new(width, height)
 								e.box.Color = col
-								e.box.Transparency = alpha
+								e.box.Transparency = a
 							end
 							if e.name then
 								e.name.Visible = state.names
 								if state.names then
 									e.name.Position = Vector2.new(minX, math.max(0, minY - 15))
 									e.name.Color = col
-									e.name.Transparency = alpha
+									e.name.Transparency = a
 									setText(e.name, player.DisplayName ~= "" and player.DisplayName or player.Name)
 								end
 							end
@@ -243,7 +257,7 @@ local function update()
 								if state.distance then
 									e.dist.Position = Vector2.new(maxX - 52, math.max(0, minY - 15))
 									e.dist.Color = col
-									e.dist.Transparency = alpha
+									e.dist.Transparency = a
 									setText(e.dist, math.floor(distance + 0.5) .. "m")
 								end
 							end
@@ -252,7 +266,7 @@ local function update()
 								if state.health then
 									e.back.Position = Vector2.new(minX, math.max(0, minY - 3))
 									e.back.Size = Vector2.new(width, 2)
-									e.back.Transparency = math.min(0.9, alpha + 0.15)
+									e.back.Transparency = math.min(0.9, a + 0.15)
 								end
 							end
 							if e.bar then
@@ -261,7 +275,7 @@ local function update()
 									e.bar.Position = Vector2.new(minX, math.max(0, minY - 3))
 									e.bar.Size = Vector2.new(math.max(1, width * hp), 2)
 									e.bar.Color = col
-									e.bar.Transparency = alpha
+									e.bar.Transparency = a
 								end
 							end
 						end
@@ -279,14 +293,55 @@ local function update()
 	end
 end
 
--- ---------- Mini GUI ----------
-local gui
-local enableBtn, modeBtn, namesBtn, distBtn, healthBtn
-local enemySwatch, teamSwatch, opacityLabel
+-- ---------- Tiny Drawing GUI ----------
+local PANEL_X, PANEL_Y = 12, 12
+
+local function addRect(x, y, w, h, color, transparency, filled, thickness)
+	local o = newDraw("Square")
+	if o then
+		pcall(function()
+			o.Position = Vector2.new(x, y)
+			o.Size = Vector2.new(w, h)
+			o.Color = color
+			o.Transparency = transparency
+			o.Filled = filled
+			o.Thickness = thickness or 1
+			o.Visible = true
+		end)
+	end
+	return o
+end
+
+local function addText(text, x, y, size, color, transparency)
+	local o = newDraw("Text")
+	if o then
+		pcall(function()
+			o.Text = text
+			o.Position = Vector2.new(x, y)
+			o.Size = size
+			o.Color = color
+			o.Transparency = transparency or 0.1
+			o.Visible = true
+		end)
+	end
+	return o
+end
+
+addRect(PANEL_X, PANEL_Y, 250, 264, Color3.fromRGB(16, 12, 14), 0.28, true, 1)
+addRect(PANEL_X, PANEL_Y, 250, 264, Color3.fromRGB(230, 60, 60), 0.55, false, 1)
+addText("KOKUGAN LITE", PANEL_X + 10, PANEL_Y + 8, 14, Color3.fromRGB(255, 80, 80), 0.05)
+
+local function addButton(id, text, x, y, w, h, action, color)
+	local b = {id = id, text = text, x = x, y = y, w = w, h = h, action = action}
+	b.bg = addRect(x, y, w, h, color or Color3.fromRGB(46, 26, 30), 0.35, true, 1)
+	b.label = addText(text, x + 8, y + 4, 11, Color3.fromRGB(255, 175, 175), 0.08)
+	buttons[#buttons + 1] = b
+	return b
+end
 
 local function cycleMode()
 	local index = 1
-	for i, value in MODES do if value == state.mode then index = i break end end
+	for i = 1, #MODES do if MODES[i] == state.mode then index = i break end end
 	state.mode = MODES[index % #MODES + 1]
 	refreshGui()
 end
@@ -302,131 +357,104 @@ local function stepOpacity(step)
 	refreshGui()
 end
 
-pcall(function()
-	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "KokuganLiteGui"
-	screenGui.ResetOnSpawn = false
-	screenGui.IgnoreGuiInset = true
-	screenGui.DisplayOrder = 80
-	screenGui.Parent = game:GetService("CoreGui")
+local function toggleEnabled()
+	state.enabled = not state.enabled
+	if not state.enabled then for _, e in pairs(entries) do hideEntry(e) end end
+	refreshGui()
+end
 
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.Parent = screenGui
-	panel.Position = UDim2.fromOffset(14, 14)
-	panel.Size = UDim2.fromOffset(240, 258)
-	panel.BackgroundColor3 = Color3.fromRGB(18, 14, 16)
-	panel.BackgroundTransparency = 0.42
-	panel.BorderSizePixel = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = panel
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 80, 80)
-	stroke.Transparency = 0.45
-	stroke.Thickness = 1
-	stroke.Parent = panel
+addButton("close", "x", PANEL_X + 226, PANEL_Y + 8, 16, 18, function() setGuiVisible(false) end, Color3.fromRGB(80, 20, 20))
+addButton("esp", "", PANEL_X + 10, PANEL_Y + 36, 230, 24, toggleEnabled, Color3.fromRGB(96, 24, 26))
+addButton("mode", "", PANEL_X + 10, PANEL_Y + 68, 230, 24, cycleMode)
+addButton("names", "", PANEL_X + 10, PANEL_Y + 100, 111, 22, function() state.names = not state.names refreshGui() end)
+addButton("distance", "", PANEL_X + 129, PANEL_Y + 100, 111, 22, function() state.distance = not state.distance refreshGui() end)
+addButton("health", "", PANEL_X + 10, PANEL_Y + 130, 230, 22, function() state.health = not state.health refreshGui() end)
 
-	local function label(text, x, y, w, h, size, color)
-		local l = Instance.new("TextLabel")
-		l.Parent = panel
-		l.Position = UDim2.fromOffset(x, y)
-		l.Size = UDim2.fromOffset(w, h)
-		l.BackgroundTransparency = 1
-		l.BorderSizePixel = 0
-		l.Font = Enum.Font.GothamBold
-		l.TextSize = size or 11
-		l.TextColor3 = color or Color3.fromRGB(255, 150, 150)
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.Text = text
-		l.ZIndex = 2
-		return l
-	end
+addText("ENEMY", PANEL_X + 10, PANEL_Y + 162, 10, Color3.fromRGB(255, 150, 150), 0.15)
+addButton("enemy", "", PANEL_X + 66, PANEL_Y + 160, 60, 22, function() cycleColor("enemy") end)
+addText("TEAM", PANEL_X + 136, PANEL_Y + 162, 10, Color3.fromRGB(255, 150, 150), 0.15)
+addButton("team", "", PANEL_X + 184, PANEL_Y + 160, 56, 22, function() cycleColor("team") end)
 
-	local function button(text, x, y, w, h, callback, bg)
-		local b = Instance.new("TextButton")
-		b.Parent = panel
-		b.Position = UDim2.fromOffset(x, y)
-		b.Size = UDim2.fromOffset(w, h)
-		b.BackgroundColor3 = bg or Color3.fromRGB(42, 26, 30)
-		b.BackgroundTransparency = 0.35
-		b.BorderSizePixel = 0
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 11
-		b.TextColor3 = Color3.fromRGB(255, 175, 175)
-		b.Text = text
-		b.ZIndex = 2
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 6)
-		c.Parent = b
-		b.MouseButton1Click:Connect(callback)
-		return b
-	end
+local opacityLabel = addText("5", PANEL_X + 122, PANEL_Y + 195, 11, Color3.fromRGB(255, 80, 80), 0.05)
+addText("OPACITY", PANEL_X + 10, PANEL_Y + 195, 10, Color3.fromRGB(255, 150, 150), 0.15)
+addButton("opdown", "-", PANEL_X + 84, PANEL_Y + 192, 26, 22, function() stepOpacity(-1) end)
+addButton("opup", "+", PANEL_X + 162, PANEL_Y + 192, 26, 22, function() stepOpacity(1) end)
 
-	label("KOKUGAN LITE", 12, 10, 170, 22, 15, Color3.fromRGB(255, 80, 80))
-	button("x", 212, 10, 18, 20, function() screenGui.Enabled = false end)
+addText("RightShift GUI  |  RightControl ESP", PANEL_X + 10, PANEL_Y + 234, 9, Color3.fromRGB(150, 70, 70), 0.25)
 
-	enableBtn = button("", 12, 40, 216, 26, function()
-		state.enabled = not state.enabled
-		if not state.enabled then for _, e in pairs(entries) do hideEntry(e) end end
-		refreshGui()
-	end, Color3.fromRGB(96, 24, 26))
-
-	modeBtn = button("", 12, 74, 216, 26, cycleMode)
-	namesBtn = button("", 12, 108, 104, 24, function() state.names = not state.names refreshGui() end)
-	distBtn = button("", 124, 108, 104, 24, function() state.distance = not state.distance refreshGui() end)
-	healthBtn = button("", 12, 140, 216, 24, function() state.health = not state.health refreshGui() end)
-
-	label("ENEMY", 12, 174, 60, 20, 10)
-	enemySwatch = button("", 70, 172, 70, 22, function() cycleColor("enemy") end)
-	label("TEAM", 148, 174, 42, 20, 10)
-	teamSwatch = button("", 190, 172, 38, 22, function() cycleColor("team") end)
-
-	label("OPACITY", 12, 207, 76, 20, 10)
-	button("-", 90, 204, 28, 24, function() stepOpacity(-1) end)
-	opacityLabel = label("5", 124, 207, 52, 20, 11, Color3.fromRGB(255, 80, 80))
-	button("+", 180, 204, 28, 24, function() stepOpacity(1) end)
-
-	label("RightShift GUI  |  RightControl ESP", 12, 238, 216, 14, 9, Color3.fromRGB(150, 70, 70))
-
-	gui = screenGui
-end)
+setGuiVisible = function(v)
+	guiVisible = v
+	for _, obj in ipairs(uiObjects) do hideDraw(obj) end
+	if not v then return end
+	refreshGui()
+	for _, obj in ipairs(uiObjects) do pcall(function() obj.Visible = true end) end
+end
 
 refreshGui = function()
-	if not gui then return end
-	if enableBtn then enableBtn.Text = state.enabled and "ESP  ON" or "ESP  OFF" end
-	if modeBtn then modeBtn.Text = "MODE  " .. state.mode end
-	if namesBtn then namesBtn.Text = "Names  " .. (state.names and "ON" or "OFF") end
-	if distBtn then distBtn.Text = "Distance  " .. (state.distance and "ON" or "OFF") end
-	if healthBtn then healthBtn.Text = "Health  " .. (state.health and "ON" or "OFF") end
-	if enemySwatch then enemySwatch.BackgroundColor3 = enemyColor(); enemySwatch.BackgroundTransparency = 0.05 end
-	if teamSwatch then teamSwatch.BackgroundColor3 = teamColor(); teamSwatch.BackgroundTransparency = 0.05 end
-	if opacityLabel then opacityLabel.Text = tostring(state.opacity) end
+	if not guiVisible then return end
+	for _, b in ipairs(buttons) do
+		if b.id == "esp" then setText(b.label, state.enabled and "ESP  ON" or "ESP  OFF")
+		elseif b.id == "mode" then setText(b.label, "MODE  " .. state.mode)
+		elseif b.id == "names" then setText(b.label, "Names  " .. (state.names and "ON" or "OFF"))
+		elseif b.id == "distance" then setText(b.label, "Distance  " .. (state.distance and "ON" or "OFF"))
+		elseif b.id == "health" then setText(b.label, "Health  " .. (state.health and "ON" or "OFF"))
+		elseif b.id == "enemy" then
+			setText(b.label, "")
+			if b.bg then pcall(function() b.bg.Color = enemyColor(); b.bg.Transparency = 0.05 end) end
+		elseif b.id == "team" then
+			setText(b.label, "")
+			if b.bg then pcall(function() b.bg.Color = teamColor(); b.bg.Transparency = 0.05 end) end
+		end
+	end
+	if opacityLabel then setText(opacityLabel, tostring(state.opacity)) end
 end
 refreshGui()
 
-UIS.InputBegan:Connect(function(input, chatting)
+local inputConn
+inputConn = UIS.InputBegan:Connect(function(input, chatting)
 	if chatting then return end
 	if input.KeyCode == Enum.KeyCode.RightShift then
-		if gui then gui.Enabled = not gui.Enabled end
-	elseif input.KeyCode == Enum.KeyCode.RightControl then
-		state.enabled = not state.enabled
-		if not state.enabled then for _, e in pairs(entries) do hideEntry(e) end end
-		refreshGui()
+		setGuiVisible(not guiVisible)
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.RightControl then
+		toggleEnabled()
+		return
+	end
+	if not guiVisible then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+	local p = input.Position
+	if type(p) ~= "Vector3" then return end
+	for _, b in ipairs(buttons) do
+		if p.X >= b.x and p.X <= b.x + b.w and p.Y >= b.y and p.Y <= b.y + b.h then
+			pcall(b.action)
+			return
+		end
 	end
 end)
 
 local acc = 0
-local conn
-conn = RunService.RenderStepped:Connect(function(dt)
+local renderConn
+renderConn = RunService.RenderStepped:Connect(function(dt)
 	acc += dt
 	if acc < STEP then return end
 	acc = 0
 	local ok, err = pcall(update)
 	if not ok then
 		warn("Kokugan Lite stopped: " .. tostring(err))
-		pcall(function() conn:Disconnect() end)
+		pcall(function() renderConn:Disconnect() end)
 		for _, e in pairs(entries) do destroyEntry(e) end
-		table.clear(entries)
+		clearTable(entries)
 	end
 end)
+
+G._KokuganLite.stop = function()
+	pcall(function() renderConn:Disconnect() end)
+	pcall(function() inputConn:Disconnect() end)
+	for _, e in pairs(entries) do destroyEntry(e) end
+	clearTable(entries)
+	for _, obj in ipairs(uiObjects) do removeDraw(obj) end
+	clearTable(uiObjects)
+	clearTable(buttons)
+	G._KokuganLite = nil
+end
