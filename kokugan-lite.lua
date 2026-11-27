@@ -1,5 +1,7 @@
 -- Kokugan Lite - 67 LARP CLIENT
 -- F1 ESP | F2 AIMBOT | F3 TEAM/ENEMIES/BOTH | F4 UNLOAD
+-- NOTE: shapes are drawn with Lines only. Xeno's Line rendering is confirmed working
+-- (the crosshair uses it), while Square/Circle/Image behaviour varies by executor.
 local G = type(getgenv) == "function" and getgenv() or _G
 local old = G._KokuganLite
 if type(old) == "table" and type(old.stop) == "function" then pcall(old.stop) end
@@ -17,8 +19,12 @@ local CROSS_COLOR = Color3.fromRGB(120, 220, 255)
 local IMAGE_URL = "https://raw.githubusercontent.com/kazkenn/kokugan/aea8a215c72311e5fb0ec582e50a2cd79babae81/67-larp-client.jpg"
 local AIM_FOV = 35
 local MAX_DISTANCE = 400
+local MAX_DRAWN = 24
 local CROSS_RADIUS = 16
-local CROSS_THICKNESS = 3
+local CROSS_THICKNESS = 1
+local BOX_SEGMENTS = 4
+local SKEL_SEGMENTS = 24
+local HEAD_SEGMENTS = 16
 
 local MODES = {"Enemies", "Team", "Both"}
 local MODE_LABEL = {Enemies = "ENEMIES ONLY", Team = "TEAM ONLY", Both = "BOTH"}
@@ -101,34 +107,50 @@ if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
 end
 
 local entries = {}
-local KEYS = {"box", "fill", "name", "dist", "back", "bar", "head", "off"}
 local function makeEntry(store, key)
-	local e = {bones = {}, joints = {}}
-	e.box = newDraw("Square"); set(e.box, "Thickness", 1); set(e.box, "Filled", false); set(e.box, "ZIndex", 10); hide(e.box)
-	e.fill = newDraw("Square"); set(e.fill, "Filled", true); set(e.fill, "ZIndex", 9); hide(e.fill)
-	e.name = newDraw("Text"); set(e.name, "Size", 12); set(e.name, "ZIndex", 12); hide(e.name)
-	e.dist = newDraw("Text"); set(e.dist, "Size", 11); set(e.dist, "ZIndex", 12); hide(e.dist)
-	e.back = newDraw("Square"); set(e.back, "Filled", true); set(e.back, "Color", Color3.fromRGB(0, 0, 0)); set(e.back, "ZIndex", 10); hide(e.back)
-	e.bar = newDraw("Square"); set(e.bar, "Filled", true); set(e.bar, "ZIndex", 11); hide(e.bar)
-	e.head = newDraw("Square"); set(e.head, "Filled", false); set(e.head, "Thickness", 2); set(e.head, "ZIndex", 13); hide(e.head)
-	e.off = newDraw("Circle"); set(e.off, "Radius", 4); set(e.off, "Filled", true); set(e.off, "ZIndex", 12); hide(e.off)
+	local e = {box = {}, skel = {}, head = {}}
 	store[key] = e
 	return e
 end
 local function hideEntry(e)
-	for _, k in KEYS do hide(e[k]) end
-	for _, b in e.bones do hide(b) end
-	for _, j in e.joints do hide(j) end
+	for _, l in e.box do hide(l) end
+	for _, l in e.skel do hide(l) end
+	for _, l in e.head do hide(l) end
+	hide(e.hpBack); hide(e.hpFill); hide(e.name); hide(e.dist)
 end
 local function destroyEntry(e)
-	for _, k in KEYS do remove(e[k]) end
-	for _, b in e.bones do remove(b) end
-	for _, j in e.joints do remove(j) end
+	for _, l in e.box do remove(l) end
+	for _, l in e.skel do remove(l) end
+	for _, l in e.head do remove(l) end
+	remove(e.hpBack); remove(e.hpFill); remove(e.name); remove(e.dist)
 end
 local function getEntry(store, key)
 	local e = store[key]
 	if not e then e = makeEntry(store, key) end
 	return e
+end
+local function lineIn(pool, i, thickness, z)
+	local l = pool[i]
+	if not l then
+		l = newDraw("Line")
+		pool[i] = l
+	end
+	set(l, "Thickness", thickness)
+	set(l, "ZIndex", z)
+	return l
+end
+local function singleLine(obj, thickness, z)
+	if not obj then obj = newDraw("Line") end
+	set(obj, "Thickness", thickness)
+	set(obj, "ZIndex", z)
+	return obj
+end
+local function drawLine(l, p1, p2, col)
+	if not l then return end
+	set(l, "From", Vector2.new(p1.X, p1.Y))
+	set(l, "To", Vector2.new(p2.X, p2.Y))
+	set(l, "Color", col)
+	set(l, "Visible", true)
 end
 
 local function project(cam, pos)
@@ -143,45 +165,66 @@ local function rootOf(char, humanoid)
 	if r and r.Parent then return r end
 	return char and char:FindFirstChildWhichIsA("BasePart") or nil
 end
-local function bounds(cam, root, head)
-	local c = project(cam, root.Position)
-	if not c or c.Z <= 0 then return nil end
-	local vp = cam.ViewportSize
-	if c.X < -200 or c.X > vp.X + 200 or c.Y < -200 or c.Y > vp.Y + 200 then return nil end
-	local top = head and project(cam, head.Position + Vector3.new(0, 0.4, 0)) or nil
-	local bottom = project(cam, root.Position - Vector3.new(0, 0.9, 0))
-	local minY, maxY
-	if top and bottom and top.Z > 0 and bottom.Z > 0 then
-		minY, maxY = math.min(top.Y, bottom.Y), math.max(top.Y, bottom.Y)
-	else
-		minY, maxY = c.Y - 40, c.Y + 40
-	end
-	if maxY - minY < 6 then local mid = (minY + maxY) / 2; minY, maxY = mid - 22, mid + 22 end
-	local half = math.clamp((maxY - minY) * 0.3, 10, 55)
-	return c, c.X - half, minY, c.X + half, maxY
+local function part(c, name)
+	return c and c:FindFirstChild(name) or nil
 end
-local function partBounds(cam, part)
-	if not part then return nil end
-	local cf, sz = part.CFrame, part.Size
-	local hx, hy, hz = sz.X / 2, sz.Y / 2, sz.Z / 2
+local function centerOf(p) return p and p.Position or nil end
+local function topOf(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, p.Size.Y / 2, 0)) or nil end
+local function bottomOf(p) return p and p.CFrame:PointToWorldSpace(Vector3.new(0, -p.Size.Y / 2, 0)) or nil end
+local function sideOf(p, sx, sy) return p and p.CFrame:PointToWorldSpace(Vector3.new(sx * p.Size.X / 2, sy * p.Size.Y / 2, 0)) or nil end
+
+local function bodyBounds(cam, char, root)
 	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
 	local found = false
-	for sx = -1, 1, 2 do
-		for sy = -1, 1, 2 do
-			for sz2 = -1, 1, 2 do
-				local p = project(cam, cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz2 * hz)))
-				if p and p.Z > 0 then
-					minX = math.min(minX, p.X); maxX = math.max(maxX, p.X)
-					minY = math.min(minY, p.Y); maxY = math.max(maxY, p.Y)
-					found = true
+	for _, p in char:GetDescendants() do
+		if p:IsA("BasePart") then
+			local cf, sz = p.CFrame, p.Size
+			if sz.X < 12 and sz.Y < 12 and sz.Z < 12 then
+				local hx, hy, hz = sz.X / 2, sz.Y / 2, sz.Z / 2
+				for sx = -1, 1, 2 do
+					for sy = -1, 1, 2 do
+						for sz2 = -1, 1, 2 do
+							local v = project(cam, cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz2 * hz)))
+							if v and v.Z > 0 then
+								minX = math.min(minX, v.X); maxX = math.max(maxX, v.X)
+								minY = math.min(minY, v.Y); maxY = math.max(maxY, v.Y)
+								found = true
+							end
+						end
+					end
 				end
 			end
 		end
 	end
-	if not found then return nil end
-	if maxX - minX < 4 then local m = (minX + maxX) / 2; minX, maxX = m - 2, m + 2 end
-	if maxY - minY < 4 then local m = (minY + maxY) / 2; minY, maxY = m - 2, m + 2 end
+	if not found then
+		local c = root and project(cam, root.Position) or nil
+		if not c or c.Z <= 0 then return nil end
+		minX, maxX = c.X - 18, c.X + 18
+		minY, maxY = c.Y - 45, c.Y + 45
+	end
+	if maxX - minX < 6 then local m = (minX + maxX) / 2; minX, maxX = m - 3, m + 3 end
+	if maxY - minY < 6 then local m = (minY + maxY) / 2; minY, maxY = m - 3, m + 3 end
 	return minX, minY, maxX, maxY
+end
+
+local function headBounds(cam, head)
+	if not head then return nil end
+	local cf, sz = head.CFrame, head.Size
+	local hx, hy, hz = sz.X / 2, sz.Y / 2, sz.Z / 2
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	for sx = -1, 1, 2 do
+		for sy = -1, 1, 2 do
+			for sz2 = -1, 1, 2 do
+				local v = project(cam, cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz2 * hz)))
+				if v and v.Z > 0 then
+					minX = math.min(minX, v.X); maxX = math.max(maxX, v.X)
+					minY = math.min(minY, v.Y); maxY = math.max(maxY, v.Y)
+				end
+			end
+		end
+	end
+	if minX == math.huge then return nil end
+	return (minX + maxX) / 2, (minY + maxY) / 2, math.max(3, (maxX - minX) / 2, (maxY - minY) / 2)
 end
 
 local function shouldShow(player, myTeam)
@@ -191,47 +234,88 @@ local function shouldShow(player, myTeam)
 	return true
 end
 
-local R15 = {
-	{"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
-	{"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
-	{"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
-	{"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
-	{"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"},
-}
-local R6 = {
-	{"Head", "Torso"}, {"Torso", "LeftArm"}, {"Torso", "RightArm"},
-	{"Torso", "LeftLeg"}, {"Torso", "RightLeg"},
-}
-local JOINT_PARTS = {
-	"UpperTorso", "LowerTorso", "LeftHand", "RightHand", "LeftFoot", "RightFoot",
-	"LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
-	"LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg",
-	"Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg",
-}
-local function paintSkeleton(e, char, humanoid, cam, col)
-	local list = humanoid.RigType == Enum.HumanoidRigType.R15 and R15 or R6
-	for i = 1, #list do
-		local line = e.bones[i]
-		if not line then line = newDraw("Line"); set(line, "Thickness", 2); set(line, "ZIndex", 11); e.bones[i] = line end
-		local a, b = char:FindFirstChild(list[i][1]), char:FindFirstChild(list[i][2])
-		if line and a and b then
-			local p1, p2 = project(cam, a.Position), project(cam, b.Position)
-			if p1 and p2 and p1.Z > 0 and p2.Z > 0 then
-				set(line, "Visible", true); set(line, "Color", col)
-				set(line, "From", Vector2.new(p1.X, p1.Y)); set(line, "To", Vector2.new(p2.X, p2.Y))
-			else hide(line) end
-		else hide(line) end
+local function skeletonWorld(char, humanoid)
+	local seg = {}
+	local function add(a, b) if a and b then seg[#seg + 1] = {a, b} end end
+	local head = part(char, "Head")
+	if humanoid.RigType == Enum.HumanoidRigType.R15 or part(char, "UpperTorso") then
+		local ut, lt = part(char, "UpperTorso"), part(char, "LowerTorso")
+		local lua, lla, lh = part(char, "LeftUpperArm"), part(char, "LeftLowerArm"), part(char, "LeftHand")
+		local rua, rla, rh = part(char, "RightUpperArm"), part(char, "RightLowerArm"), part(char, "RightHand")
+		local lul, lll, lf = part(char, "LeftUpperLeg"), part(char, "LeftLowerLeg"), part(char, "LeftFoot")
+		local rul, rll, rf = part(char, "RightUpperLeg"), part(char, "RightLowerLeg"), part(char, "RightFoot")
+		add(centerOf(head), topOf(ut)); add(bottomOf(ut), topOf(lt))
+		add(sideOf(ut, -1, 1), topOf(lua)); add(bottomOf(lua), topOf(lla)); add(bottomOf(lla), centerOf(lh))
+		add(sideOf(ut, 1, 1), topOf(rua)); add(bottomOf(rua), topOf(rla)); add(bottomOf(rla), centerOf(rh))
+		add(sideOf(lt, -1, -1), topOf(lul)); add(bottomOf(lul), topOf(lll)); add(bottomOf(lll), centerOf(lf))
+		add(sideOf(lt, 1, -1), topOf(rul)); add(bottomOf(rul), topOf(rll)); add(bottomOf(rll), centerOf(rf))
+	else
+		local torso = part(char, "Torso") or part(char, "UpperTorso")
+		local la, ra = part(char, "LeftArm"), part(char, "RightArm")
+		local ll, rl = part(char, "LeftLeg"), part(char, "RightLeg")
+		add(centerOf(head), topOf(torso))
+		add(sideOf(torso, -1, 1), topOf(la)); add(bottomOf(la), centerOf(la))
+		add(sideOf(torso, 1, 1), topOf(ra)); add(bottomOf(ra), centerOf(ra))
+		add(sideOf(torso, -1, -1), topOf(ll)); add(bottomOf(ll), centerOf(ll))
+		add(sideOf(torso, 1, -1), topOf(rl)); add(bottomOf(rl), centerOf(rl))
 	end
-	for i = #list + 1, #e.bones do hide(e.bones[i]) end
+	return seg
+end
 
-	for i = 1, #JOINT_PARTS do
-		local dot = e.joints[i]
-		if not dot then dot = newDraw("Circle"); set(dot, "Radius", 2.5); set(dot, "Filled", true); set(dot, "ZIndex", 12); e.joints[i] = dot end
-		local part = char:FindFirstChild(JOINT_PARTS[i])
-		if dot and part then
-			local p = project(cam, part.Position)
-			if p and p.Z > 0 then set(dot, "Visible", true); set(dot, "Position", Vector2.new(p.X, p.Y)); set(dot, "Color", col) else hide(dot) end
-		else hide(dot) end
+local function paintEsp(e, cam, char, humanoid, player, col, minX, minY, maxX, maxY, hp, vp)
+	local w, h = math.max(3, maxX - minX), math.max(3, maxY - minY)
+	local tl, tr = Vector2.new(minX, minY), Vector2.new(maxX, minY)
+	local bl, br = Vector2.new(minX, maxY), Vector2.new(maxX, maxY)
+	local corners = {{tl, tr}, {tr, br}, {br, bl}, {bl, tl}}
+	for i = 1, BOX_SEGMENTS do
+		local l = lineIn(e.box, i, 2, 10)
+		drawLine(l, corners[i][1], corners[i][2], col)
+	end
+
+	local seg = skeletonWorld(char, humanoid)
+	for i = 1, #seg do
+		local a, b = project(cam, seg[i][1]), project(cam, seg[i][2])
+		local l = lineIn(e.skel, i, 2, 12)
+		if a and b and a.Z > 0 and b.Z > 0 then drawLine(l, a, b, col) else hide(l) end
+	end
+	for i = #seg + 1, #e.skel do hide(e.skel[i]) end
+
+	local hx, hy, hr = headBounds(cam, part(char, "Head"))
+	if hx then
+		local prev
+		for i = 1, HEAD_SEGMENTS do
+			local a = (i - 1) / HEAD_SEGMENTS * math.pi * 2
+			local p = Vector2.new(hx + math.cos(a) * hr, hy + math.sin(a) * hr)
+			local l = lineIn(e.head, i, 2, 14)
+			if prev then drawLine(l, prev, p, col) else hide(l) end
+			prev = p
+		end
+	else
+		for _, l in e.head do hide(l) end
+	end
+
+	local barY = math.min(vp.Y - 6, maxY + 3)
+	local fillW = math.max(2, w * hp)
+	e.hpBack = singleLine(e.hpBack, 5, 9)
+	drawLine(e.hpBack, Vector2.new(minX, barY), Vector2.new(maxX, barY), Color3.fromRGB(0, 0, 0))
+	e.hpFill = singleLine(e.hpFill, 3, 11)
+	drawLine(e.hpFill, Vector2.new(minX, barY), Vector2.new(minX + fillW, barY), col)
+
+	if not e.name then
+		e.name = newDraw("Text")
+		set(e.name, "Size", 12)
+		set(e.name, "ZIndex", 13)
+		set(e.name, "Outline", true)
+	end
+	set(e.name, "Visible", true)
+	set(e.name, "Position", Vector2.new(minX, math.max(0, minY - 16)))
+	set(e.name, "Color", col)
+	setText(e.name, player and (player.DisplayName ~= "" and player.DisplayName or player.Name) or "")
+
+	if not e.dist then
+		e.dist = newDraw("Text")
+		set(e.dist, "Size", 11)
+		set(e.dist, "ZIndex", 13)
 	end
 end
 
@@ -241,11 +325,11 @@ local function updateEsp()
 	if not cam then return end
 	local vp = cam.ViewportSize
 	local myChar = lp and lp.Character or nil
-	local myHumanoid = myChar and myChar:FindFirstChildOfClass("Humanoid") or nil
-	local myRoot = rootOf(myChar, myHumanoid)
+	local myRoot = rootOf(myChar, myChar and myChar:FindFirstChildOfClass("Humanoid"))
 	local myTeam = lp and lp.Team or nil
-	local alive = {}
+	local alive, visible = {}, 0
 
+	local list = {}
 	for _, p in Players:GetPlayers() do
 		if p ~= lp then
 			local char = p.Character
@@ -254,58 +338,37 @@ local function updateEsp()
 				alive[p] = true
 				if shouldShow(p, myTeam) then
 					local root = rootOf(char, humanoid)
-					local head = char:FindFirstChild("Head")
-					if root then
-						local dist = myRoot and (myRoot.Position - root.Position).Magnitude or 0
-						if dist <= MAX_DISTANCE then
-							local e = getEntry(entries, p)
-							local center, minX, minY, maxX, maxY = bounds(cam, root, head)
-							if not center then
-								hideEntry(e)
-							else
-								local col = (myTeam and p.Team and p.Team == myTeam) and TEAM_COLOR or ENEMY_COLOR
-								local w, h = math.max(2, maxX - minX), math.max(2, maxY - minY)
-								local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-
-								if center.X < 0 or center.X > vp.X or center.Y < 0 or center.Y > vp.Y then
-									hideEntry(e)
-									set(e.off, "Visible", true)
-									set(e.off, "Position", Vector2.new(math.clamp(center.X, 10, vp.X - 10), math.clamp(center.Y, 30, vp.Y - 10)))
-									set(e.off, "Color", col)
-								else
-									set(e.box, "Visible", true); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
-									hide(e.fill)
-									set(e.name, "Visible", true); set(e.name, "Position", Vector2.new(minX, math.max(0, minY - 15))); set(e.name, "Color", col)
-									setText(e.name, p.DisplayName ~= "" and p.DisplayName or p.Name)
-									set(e.dist, "Visible", true); set(e.dist, "Position", Vector2.new(maxX - 52, math.max(0, minY - 15))); set(e.dist, "Color", col)
-									setText(e.dist, math.floor(dist + 0.5) .. "m")
-
-									local barY = math.min(vp.Y - 4, maxY + 2)
-									set(e.back, "Visible", true); set(e.back, "Position", Vector2.new(minX, barY)); set(e.back, "Size", Vector2.new(w, 3))
-									set(e.bar, "Visible", true); set(e.bar, "Position", Vector2.new(minX, barY)); set(e.bar, "Size", Vector2.new(math.max(1, w * hp), 3)); set(e.bar, "Color", col)
-
-									local hx1, hy1, hx2, hy2 = partBounds(cam, head)
-									if hx1 then
-										set(e.head, "Visible", true); set(e.head, "Position", Vector2.new(hx1, hy1))
-										set(e.head, "Size", Vector2.new(math.max(4, hx2 - hx1), math.max(4, hy2 - hy1))); set(e.head, "Color", col)
-									else hide(e.head) end
-
-									paintSkeleton(e, char, humanoid, cam, col)
-								end
-							end
-						else
-							local e = entries[p]; if e then hideEntry(e) end
-						end
-					end
-				else
-					local e = entries[p]; if e then hideEntry(e) end
+					local dist = myRoot and root and (myRoot.Position - root.Position).Magnitude or 0
+					if root and dist <= MAX_DISTANCE then list[#list + 1] = {p, char, humanoid, root, dist} end
 				end
 			end
 		end
 	end
+	table.sort(list, function(a, b) return a[5] < b[5] end)
 
-	for p, e in entries do if not alive[p] then destroyEntry(e); entries[p] = nil end end
+	for i = 1, math.min(#list, MAX_DRAWN) do
+		local p, char, humanoid, root, dist = list[i][1], list[i][2], list[i][3], list[i][4], list[i][5]
+		local minX, minY, maxX, maxY = bodyBounds(cam, char, root)
+		local e = getEntry(entries, p)
+		if not minX then
+			hideEntry(e)
+		else
+			local col = (myTeam and p.Team and p.Team == myTeam) and TEAM_COLOR or ENEMY_COLOR
+			local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
+			paintEsp(e, cam, char, humanoid, p, col, minX, minY, maxX, maxY, hp, vp)
+			set(e.dist, "Visible", true)
+			set(e.dist, "Position", Vector2.new(maxX - 48, math.max(0, minY - 16)))
+			set(e.dist, "Color", col)
+			setText(e.dist, math.floor(dist + 0.5) .. "m")
+			visible = visible + 1
+		end
+	end
+	for p, e in entries do
+		if not alive[p] then destroyEntry(e); entries[p] = nil end
+	end
+	lastVisible = visible
 end
+lastVisible = 0
 
 local crossLines = {}
 for i = 1, 6 do
@@ -349,12 +412,12 @@ local function applyAim()
 			local char = p.Character
 			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 			if char and humanoid and humanoid.Health > 0 then
-				local part = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
-				if part then
-					local delta = part.Position - origin
+				local tpart = part(char, "Head") or rootOf(char, humanoid)
+				if tpart then
+					local delta = tpart.Position - origin
 					if delta.Magnitude > 0 and delta.Magnitude <= MAX_DISTANCE then
 						local angle = math.deg(math.acos(math.clamp(delta.Unit:Dot(look), -1, 1)))
-						if angle < bestAngle then bestAngle = angle; best = part end
+						if angle < bestAngle then bestAngle = angle; best = tpart end
 					end
 				end
 			end
@@ -372,8 +435,7 @@ local function applyAim()
 		cam.CFrame = cam.CFrame:Lerp(targetCF, 0.5)
 		local screen = project(cam, best.Position)
 		if screen then
-			local dx, dy = screen.X - mouse.X, screen.Y - mouse.Y
-			pcall(function() if type(Input) == "table" and type(Input.MoveMouse) == "function" then Input.MoveMouse(dx, dy) end end)
+			pcall(function() if type(Input) == "table" and type(Input.MoveMouse) == "function" then Input.MoveMouse(screen.X - mouse.X, screen.Y - mouse.Y) end end)
 			pcall(function() if type(setmousepos) == "function" then setmousepos(screen.X, screen.Y) end end)
 		end
 	end
