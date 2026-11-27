@@ -12,7 +12,7 @@ local lp = Players.LocalPlayer
 
 local TEAM_COLOR = Color3.fromRGB(40, 255, 110)
 local ENEMY_COLOR = Color3.fromRGB(255, 45, 45)
-local CROSS_COLOR = Color3.fromRGB(60, 170, 255)
+local CROSS_COLOR = Color3.fromRGB(90, 200, 255)
 local AIM_FOV = 35
 local AIM_PART = "Head"
 
@@ -162,7 +162,7 @@ local function updateEsp()
 							end
 						else
 							if e.box then e.box.Visible = true; e.box.Position = Vector2.new(minX, minY); e.box.Size = Vector2.new(w, h); e.box.Color = col end
-							if e.fill then e.fill.Visible = true; e.fill.Position = Vector2.new(minX, minY); e.fill.Size = Vector2.new(w, h); e.fill.Color = col end
+							if e.fill then e.fill.Visible = false end
 							if e.name then e.name.Visible = true; e.name.Position = Vector2.new(minX, math.max(0, minY - 15)); e.name.Color = col; setText(e.name, p.DisplayName ~= "" and p.DisplayName or p.Name) end
 							if e.dist then e.dist.Visible = true; e.dist.Position = Vector2.new(maxX - 52, math.max(0, minY - 15)); e.dist.Color = col; setText(e.dist, math.floor(dist + 0.5) .. "m") end
 							if e.back then e.back.Visible = true; e.back.Position = Vector2.new(minX, math.max(0, minY - 3)); e.back.Size = Vector2.new(w, 2) end
@@ -185,18 +185,20 @@ for i = 1, 6 do
 	local l = newDraw("Line")
 	if l then
 		pcall(function()
-			l.Thickness = 1; l.Color = CROSS_COLOR; l.Transparency = 0.08; l.Visible = true
+			l.Thickness = 2; l.Color = CROSS_COLOR; l.Transparency = 0; l.Visible = true
 		end)
 	end
 	crossLines[i] = l
 end
+local crossDot = newDraw("Circle")
+if crossDot then pcall(function() crossDot.Radius = 1.5; crossDot.Filled = true; crossDot.Color = CROSS_COLOR; crossDot.Transparency = 0; crossDot.Visible = true end) end
 local function updateCrosshair()
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local vp = cam.ViewportSize
 	local cx, cy = vp.X / 2, vp.Y / 2
-	local radius = 16
-	local rotation = tick() * 0.8
+	local radius = 20
+	local rotation = tick() * 1.2
 	for i = 1, 6 do
 		local line = crossLines[i]
 		if line then
@@ -209,6 +211,10 @@ local function updateCrosshair()
 			line.From = Vector2.new(cx + math.cos(a1) * radius, cy + math.sin(a1) * radius)
 			line.To = Vector2.new(cx + math.cos(a2) * radius, cy + math.sin(a2) * radius)
 		end
+	end
+	if crossDot then
+		crossDot.Visible = true
+		crossDot.Position = Vector2.new(cx, cy)
 	end
 end
 
@@ -225,7 +231,9 @@ local function applyAim()
 	if not aiming then return end
 	local cam = workspace.CurrentCamera
 	if not cam then return end
-	local look = cam.CFrame.LookVector
+	local mouse = UIS:GetMouseLocation()
+	local okRay, ray = pcall(function() return cam:ViewportPointToRay(mouse.X, mouse.Y) end)
+	local look = okRay and ray.Direction or cam.CFrame.LookVector
 	local origin = cam.CFrame.Position
 	local best, bestAngle = nil, AIM_FOV
 	for _, p in Players:GetPlayers() do
@@ -269,6 +277,7 @@ G._KokuganLite.stop = function()
 	pcall(function() aimEndConn:Disconnect() end)
 	for _, e in entries do destroyEntry(e) end
 	for _, l in crossLines do remove(l) end
+	remove(crossDot)
 	clearTable(entries)
 	G._KokuganLite = nil
 end
