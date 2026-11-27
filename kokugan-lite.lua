@@ -29,6 +29,8 @@ local state = {
 	distance = true,
 	health = true,
 	opacity = 5,
+	boxThickness = 1,
+	textSize = 12,
 	enemyIndex = 1,
 	teamIndex = 4,
 }
@@ -108,7 +110,7 @@ local function makeEntry()
 	e.box = newEspDraw("Square")
 	if e.box then
 		pcall(function()
-			e.box.Thickness = 1
+			e.box.Thickness = state.boxThickness
 			e.box.Filled = false
 			e.box.Transparency = a
 			e.box.Visible = false
@@ -117,7 +119,7 @@ local function makeEntry()
 	e.name = newEspDraw("Text")
 	if e.name then
 		pcall(function()
-			e.name.Size = 12
+			e.name.Size = state.textSize
 			e.name.Transparency = a
 			e.name.Visible = false
 		end)
@@ -125,7 +127,7 @@ local function makeEntry()
 	e.dist = newEspDraw("Text")
 	if e.dist then
 		pcall(function()
-			e.dist.Size = 11
+			e.dist.Size = math.max(9, state.textSize - 1)
 			e.dist.Transparency = a
 			e.dist.Visible = false
 		end)
@@ -295,15 +297,21 @@ end
 
 -- ---------- Tiny Drawing GUI ----------
 local PANEL_X, PANEL_Y = 12, 12
+local WHITE = Color3.fromRGB(255, 255, 255)
+local DIM = Color3.fromRGB(255, 170, 170)
+local BG = Color3.fromRGB(12, 9, 11)
+local BTN = Color3.fromRGB(44, 24, 28)
+local BTN_ON = Color3.fromRGB(86, 28, 32)
+local RED = Color3.fromRGB(235, 60, 60)
 
-local function addRect(x, y, w, h, color, transparency, filled, thickness)
+local function addRect(x, y, w, h, color, filled, thickness)
 	local o = newDraw("Square")
 	if o then
 		pcall(function()
 			o.Position = Vector2.new(x, y)
 			o.Size = Vector2.new(w, h)
 			o.Color = color
-			o.Transparency = transparency
+			o.Transparency = 0
 			o.Filled = filled
 			o.Thickness = thickness or 1
 			o.Visible = true
@@ -312,29 +320,32 @@ local function addRect(x, y, w, h, color, transparency, filled, thickness)
 	return o
 end
 
-local function addText(text, x, y, size, color, transparency)
+local function addText(text, x, y, size, color)
 	local o = newDraw("Text")
 	if o then
 		pcall(function()
 			o.Text = text
 			o.Position = Vector2.new(x, y)
 			o.Size = size
-			o.Color = color
-			o.Transparency = transparency or 0.1
+			o.Color = color or WHITE
+			o.Transparency = 0
 			o.Visible = true
 		end)
 	end
 	return o
 end
 
-addRect(PANEL_X, PANEL_Y, 250, 264, Color3.fromRGB(16, 12, 14), 0.28, true, 1)
-addRect(PANEL_X, PANEL_Y, 250, 264, Color3.fromRGB(230, 60, 60), 0.55, false, 1)
-addText("KOKUGAN LITE", PANEL_X + 10, PANEL_Y + 8, 14, Color3.fromRGB(255, 80, 80), 0.05)
+-- Opaque shell so the HUD is always visible.
+addRect(PANEL_X, PANEL_Y, 252, 312, BG, true, 1)
+addRect(PANEL_X, PANEL_Y + 24, 252, 288, Color3.fromRGB(20, 14, 17), true, 1)
+addRect(PANEL_X, PANEL_Y, 252, 24, RED, true, 1)
+addRect(PANEL_X, PANEL_Y, 252, 312, Color3.fromRGB(120, 30, 30), false, 1)
+addText("KOKUGAN LITE", PANEL_X + 10, PANEL_Y + 5, 14, WHITE)
 
 local function addButton(id, text, x, y, w, h, action, color)
-	local b = {id = id, text = text, x = x, y = y, w = w, h = h, action = action}
-	b.bg = addRect(x, y, w, h, color or Color3.fromRGB(46, 26, 30), 0.35, true, 1)
-	b.label = addText(text, x + 8, y + 4, 11, Color3.fromRGB(255, 175, 175), 0.08)
+	local b = {id = id, x = x, y = y, w = w, h = h, action = action}
+	b.bg = addRect(x, y, w, h, color or BTN, true, 1)
+	b.label = addText(text, x + 8, y + 4, 11, WHITE)
 	buttons[#buttons + 1] = b
 	return b
 end
@@ -352,8 +363,8 @@ local function cycleColor(which)
 	refreshGui()
 end
 
-local function stepOpacity(step)
-	state.opacity = math.clamp(state.opacity + step, 0, 10)
+local function stepValue(key, step, min, max)
+	state[key] = math.clamp(state[key] + step, min, max)
 	refreshGui()
 end
 
@@ -363,24 +374,51 @@ local function toggleEnabled()
 	refreshGui()
 end
 
-addButton("close", "x", PANEL_X + 226, PANEL_Y + 8, 16, 18, function() setGuiVisible(false) end, Color3.fromRGB(80, 20, 20))
-addButton("esp", "", PANEL_X + 10, PANEL_Y + 36, 230, 24, toggleEnabled, Color3.fromRGB(96, 24, 26))
-addButton("mode", "", PANEL_X + 10, PANEL_Y + 68, 230, 24, cycleMode)
-addButton("names", "", PANEL_X + 10, PANEL_Y + 100, 111, 22, function() state.names = not state.names refreshGui() end)
-addButton("distance", "", PANEL_X + 129, PANEL_Y + 100, 111, 22, function() state.distance = not state.distance refreshGui() end)
-addButton("health", "", PANEL_X + 10, PANEL_Y + 130, 230, 22, function() state.health = not state.health refreshGui() end)
+local function resetDefaults()
+	state.enabled = true
+	state.mode = "Both"
+	state.names = true
+	state.distance = true
+	state.health = true
+	state.opacity = 5
+	state.boxThickness = 1
+	state.textSize = 12
+	state.enemyIndex = 1
+	state.teamIndex = 4
+	for _, e in pairs(entries) do destroyEntry(e) end
+	clearTable(entries)
+	refreshGui()
+end
 
-addText("ENEMY", PANEL_X + 10, PANEL_Y + 162, 10, Color3.fromRGB(255, 150, 150), 0.15)
-addButton("enemy", "", PANEL_X + 66, PANEL_Y + 160, 60, 22, function() cycleColor("enemy") end)
-addText("TEAM", PANEL_X + 136, PANEL_Y + 162, 10, Color3.fromRGB(255, 150, 150), 0.15)
-addButton("team", "", PANEL_X + 184, PANEL_Y + 160, 56, 22, function() cycleColor("team") end)
+addButton("close", "x", PANEL_X + 228, PANEL_Y + 3, 16, 18, function() setGuiVisible(false) end, Color3.fromRGB(110, 20, 20))
+addButton("esp", "", PANEL_X + 10, PANEL_Y + 34, 232, 24, toggleEnabled, BTN_ON)
+addButton("mode", "", PANEL_X + 10, PANEL_Y + 66, 232, 24, cycleMode)
+addButton("names", "", PANEL_X + 10, PANEL_Y + 98, 112, 22, function() state.names = not state.names refreshGui() end)
+addButton("distance", "", PANEL_X + 130, PANEL_Y + 98, 112, 22, function() state.distance = not state.distance refreshGui() end)
+addButton("health", "", PANEL_X + 10, PANEL_Y + 128, 232, 22, function() state.health = not state.health refreshGui() end)
 
-local opacityLabel = addText("5", PANEL_X + 122, PANEL_Y + 195, 11, Color3.fromRGB(255, 80, 80), 0.05)
-addText("OPACITY", PANEL_X + 10, PANEL_Y + 195, 10, Color3.fromRGB(255, 150, 150), 0.15)
-addButton("opdown", "-", PANEL_X + 84, PANEL_Y + 192, 26, 22, function() stepOpacity(-1) end)
-addButton("opup", "+", PANEL_X + 162, PANEL_Y + 192, 26, 22, function() stepOpacity(1) end)
+addText("ENEMY", PANEL_X + 10, PANEL_Y + 160, 11, DIM)
+addButton("enemy", "", PANEL_X + 72, PANEL_Y + 158, 58, 22, function() cycleColor("enemy") end)
+addText("TEAM", PANEL_X + 140, PANEL_Y + 160, 11, DIM)
+addButton("team", "", PANEL_X + 186, PANEL_Y + 158, 56, 22, function() cycleColor("team") end)
 
-addText("RightShift GUI  |  RightControl ESP", PANEL_X + 10, PANEL_Y + 234, 9, Color3.fromRGB(150, 70, 70), 0.25)
+addText("OPACITY", PANEL_X + 10, PANEL_Y + 190, 11, DIM)
+local opacityValue = addText("5", PANEL_X + 122, PANEL_Y + 190, 11, WHITE)
+addButton("opdown", "-", PANEL_X + 86, PANEL_Y + 187, 26, 22, function() stepValue("opacity", -1, 0, 10) end)
+addButton("opup", "+", PANEL_X + 164, PANEL_Y + 187, 26, 22, function() stepValue("opacity", 1, 0, 10) end)
+
+addText("THICK", PANEL_X + 10, PANEL_Y + 218, 11, DIM)
+local thickValue = addText("1", PANEL_X + 122, PANEL_Y + 218, 11, WHITE)
+addButton("thdown", "-", PANEL_X + 86, PANEL_Y + 215, 26, 22, function() stepValue("boxThickness", -1, 1, 3) end)
+addButton("thup", "+", PANEL_X + 164, PANEL_Y + 215, 26, 22, function() stepValue("boxThickness", 1, 1, 3) end)
+
+addText("TEXT", PANEL_X + 10, PANEL_Y + 246, 11, DIM)
+local textValue = addText("12", PANEL_X + 122, PANEL_Y + 246, 11, WHITE)
+addButton("txdown", "-", PANEL_X + 86, PANEL_Y + 243, 26, 22, function() stepValue("textSize", -1, 9, 16) end)
+addButton("txup", "+", PANEL_X + 164, PANEL_Y + 243, 26, 22, function() stepValue("textSize", 1, 9, 16) end)
+
+addButton("reset", "RESET", PANEL_X + 10, PANEL_Y + 278, 66, 20, resetDefaults, Color3.fromRGB(60, 24, 28))
+addText("RShift GUI   RCtrl ESP", PANEL_X + 84, PANEL_Y + 279, 9, DIM)
 
 setGuiVisible = function(v)
 	guiVisible = v
@@ -393,20 +431,29 @@ end
 refreshGui = function()
 	if not guiVisible then return end
 	for _, b in ipairs(buttons) do
-		if b.id == "esp" then setText(b.label, state.enabled and "ESP  ON" or "ESP  OFF")
-		elseif b.id == "mode" then setText(b.label, "MODE  " .. state.mode)
-		elseif b.id == "names" then setText(b.label, "Names  " .. (state.names and "ON" or "OFF"))
-		elseif b.id == "distance" then setText(b.label, "Distance  " .. (state.distance and "ON" or "OFF"))
-		elseif b.id == "health" then setText(b.label, "Health  " .. (state.health and "ON" or "OFF"))
+		if b.id == "esp" then
+			setText(b.label, state.enabled and "ESP  ON" or "ESP  OFF")
+			if b.bg then pcall(function() b.bg.Color = state.enabled and BTN_ON or Color3.fromRGB(38, 20, 22) end) end
+		elseif b.id == "mode" then setText(b.label, "MODE   " .. state.mode)
+		elseif b.id == "names" then setText(b.label, "Names   " .. (state.names and "ON" or "OFF"))
+		elseif b.id == "distance" then setText(b.label, "Distance   " .. (state.distance and "ON" or "OFF"))
+		elseif b.id == "health" then setText(b.label, "Health   " .. (state.health and "ON" or "OFF"))
 		elseif b.id == "enemy" then
 			setText(b.label, "")
-			if b.bg then pcall(function() b.bg.Color = enemyColor(); b.bg.Transparency = 0.05 end) end
+			if b.bg then pcall(function() b.bg.Color = enemyColor() end) end
 		elseif b.id == "team" then
 			setText(b.label, "")
-			if b.bg then pcall(function() b.bg.Color = teamColor(); b.bg.Transparency = 0.05 end) end
+			if b.bg then pcall(function() b.bg.Color = teamColor() end) end
 		end
 	end
-	if opacityLabel then setText(opacityLabel, tostring(state.opacity)) end
+	setText(opacityValue, tostring(state.opacity))
+	setText(thickValue, tostring(state.boxThickness))
+	setText(textValue, tostring(state.textSize))
+	for _, e in pairs(entries) do
+		if e.box then pcall(function() e.box.Thickness = state.boxThickness end) end
+		if e.name then pcall(function() e.name.Size = state.textSize end) end
+		if e.dist then pcall(function() e.dist.Size = math.max(9, state.textSize - 1) end) end
+	end
 end
 refreshGui()
 
