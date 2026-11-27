@@ -33,19 +33,20 @@ local DEFAULT_COLORS = {
 local state = {
 	enabled = true,
 	boxes = true,
-	filledBox = true,
+	filledBox = false,
 	names = true,
 	distance = true,
 	health = true,
-	snaplines = true,
+	snaplines = false,
 	skeleton = false,
-	head = true,
-	offscreen = true,
+	head = false,
+	offscreen = false,
 	hitmarker = false,
 	teamCheck = true,
 	teamColors = false,
 	visibleOnly = false,
 	npcs = false,
+	maxDistance = 0,
 	colors = {},
 }
 for key, rgb in DEFAULT_COLORS do state.colors[key] = {rgb[1], rgb[2], rgb[3]} end
@@ -154,84 +155,62 @@ pcall(function()
 	elseif type(protectgui) == "function" then protectgui(screen) end
 end)
 
-local container = Instance.new("Frame")
-container.Name = "Overlay"
-container.Parent = screen
-container.BackgroundTransparency = 1
-container.BorderSizePixel = 0
-container.Size = UDim2.fromScale(1, 1)
+local HAS_DRAWING = type(Drawing) == "table" and type(Drawing.new) == "function"
+local drawingBroken = not HAS_DRAWING
 
-local hitmark = Instance.new("TextLabel")
-hitmark.Name = "Hitmarker"
-hitmark.Parent = container
-hitmark.BackgroundTransparency = 1
-hitmark.BorderSizePixel = 0
-hitmark.AnchorPoint = Vector2.new(0.5, 0.5)
-hitmark.Position = UDim2.fromScale(0.5, 0.5)
-hitmark.Size = UDim2.fromOffset(40, 40)
-hitmark.Font = Enum.Font.GothamBold
-hitmark.Text = "+"
-hitmark.TextSize = 26
-hitmark.TextColor3 = RED_TEXT
-hitmark.TextStrokeTransparency = 0.3
-hitmark.ZIndex = 6
-hitmark.Visible = false
+local function newDraw(kind)
+	if not HAS_DRAWING then return nil end
+	local ok, obj = pcall(function() return Drawing.new(kind) end)
+	if not ok then drawingBroken = true; return nil end
+	return obj
+end
+
+local function hideDraw(obj)
+	if obj then pcall(function() obj.Visible = false end) end
+end
+
+local function removeDraw(obj)
+	if not obj then return end
+	pcall(function() obj.Visible = false end)
+	pcall(function() if obj.Remove then obj:Remove() end end)
+end
+
+local function setText(obj, text)
+	if obj and obj.Text ~= text then obj.Text = text end
+end
+
+local hitmark = newDraw("Text")
+if hitmark then
+	hitmark.Text = "+"
+	hitmark.Size = 22
+	hitmark.Color = C3("head")
+	hitmark.Outline = true
+	hitmark.Transparency = 0.1
+	hitmark.Visible = false
+end
 
 local entries, npcEntries = {}, {}
 
-local function newFrame(parent, name, z, color)
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.Parent = parent
-	f.BackgroundColor3 = color or RED_SOFT
-	f.BorderSizePixel = 0
-	f.ZIndex = z or 2
-	f.Visible = false
-	return f
-end
-
-local function newLabel(parent, name, size, align)
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.Parent = parent
-	l.BackgroundTransparency = 1
-	l.BorderSizePixel = 0
-	l.Font = Enum.Font.GothamBold
-	l.TextSize = size
-	l.TextColor3 = RED_TEXT
-	l.TextStrokeTransparency = 0.55
-	l.TextXAlignment = align or Enum.TextXAlignment.Left
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.ZIndex = 5
-	l.Visible = false
-	return l
-end
-
 local function makeEntry()
 	local e = {bones = {}}
-	e.box = newFrame(container, "FilledBox", 2, C3("box"))
-	e.box.BackgroundTransparency = 1
-	e.stroke = Instance.new("UIStroke")
-	e.stroke.Parent = e.box
-	e.stroke.Color = C3("box")
-	e.stroke.Thickness = 1.5
-	e.stroke.Transparency = 0.08
-	e.stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	e.fill = newFrame(container, "Fill", 1, C3("fill"))
-	e.fill.BackgroundTransparency = 0.74
-	e.name = newLabel(container, "Name", 12)
-	e.dist = newLabel(container, "Distance", 11, Enum.TextXAlignment.Right)
-	e.back = newFrame(container, "HealthBack", 3, Color3.fromRGB(20, 14, 15))
-	e.back.BackgroundTransparency = 0.2
-	e.bar = newFrame(container, "Health", 4, C3("health"))
-	e.snap = newFrame(container, "SnapLine", 1, C3("snapline"))
-	e.snap.BackgroundTransparency = 0.12
-	e.head = newFrame(container, "Head", 5, C3("head"))
-	local hc = Instance.new("UICorner")
-	hc.CornerRadius = UDim.new(1, 0)
-	hc.Parent = e.head
-	e.off = newFrame(container, "OffScreen", 4, C3("offscreen"))
-	e.off.Rotation = 45
+	e.box = newDraw("Square")
+	if e.box then e.box.Thickness = 1; e.box.Filled = false; e.box.Transparency = 0.08 end
+	e.fill = newDraw("Square")
+	if e.fill then e.fill.Filled = true; e.fill.Transparency = 0.8 end
+	e.name = newDraw("Text")
+	if e.name then e.name.Size = 12; e.name.Outline = true; e.name.Transparency = 0.12 end
+	e.dist = newDraw("Text")
+	if e.dist then e.dist.Size = 11; e.dist.Outline = true; e.dist.Transparency = 0.2 end
+	e.back = newDraw("Square")
+	if e.back then e.back.Filled = true; e.back.Transparency = 0.62 end
+	e.bar = newDraw("Square")
+	if e.bar then e.bar.Filled = true; e.bar.Transparency = 0.05 end
+	e.snap = newDraw("Line")
+	if e.snap then e.snap.Thickness = 1; e.snap.Transparency = 0.4 end
+	e.head = newDraw("Circle")
+	if e.head then e.head.Radius = 2.5; e.head.Filled = true; e.head.Transparency = 0.05 end
+	e.off = newDraw("Circle")
+	if e.off then e.off.Radius = 3; e.off.Filled = true; e.off.Transparency = 0.12 end
 	return e
 end
 
@@ -242,22 +221,14 @@ local function getEntry(key, store)
 end
 
 local function hide(e)
-	e.box.Visible = false
-	e.fill.Visible = false
-	e.name.Visible = false
-	e.dist.Visible = false
-	e.back.Visible = false
-	e.bar.Visible = false
-	e.snap.Visible = false
-	e.head.Visible = false
-	e.off.Visible = false
-	for _, b in e.bones do b.Visible = false end
+	for _, key in {"box", "fill", "name", "dist", "back", "bar", "snap", "head", "off"} do hideDraw(e[key]) end
+	for _, b in e.bones do hideDraw(b) end
 end
 
 local function project(cam, pos)
-	local ok, p, on = pcall(function() return cam:WorldToViewportPoint(pos) end)
-	if not ok then return nil, false end
-	return p, on
+	local ok, p = pcall(function() return cam:WorldToViewportPoint(pos) end)
+	if not ok then return nil end
+	return p
 end
 
 local function rootOf(char, humanoid)
@@ -289,22 +260,18 @@ local function paintSkeleton(e, char, humanoid, cam)
 	local list = humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 and R15 or R6
 	for i = 1, #list do
 		local bone = e.bones[i]
-		if not bone then bone = newFrame(container, "Bone" .. i, 2, C3("skeleton")); e.bones[i] = bone end
+		if not bone then bone = newDraw("Line"); if bone then bone.Thickness = 1; bone.Transparency = 0.25 end; e.bones[i] = bone end
 		local a = char:FindFirstChild(list[i][1])
 		local b = char:FindFirstChild(list[i][2])
-		if not (a and b and a.Parent and b.Parent) then bone.Visible = false continue end
+		if not (a and b and a.Parent and b.Parent) then hideDraw(bone) continue end
 		local p1, p2 = project(cam, a.Position), project(cam, b.Position)
-		if not (p1 and p2) or p1.Z <= 0 or p2.Z <= 0 then bone.Visible = false continue end
-		local dx, dy = p2.X - p1.X, p2.Y - p1.Y
-		local len = math.sqrt(dx * dx + dy * dy)
-		if len < 1 then bone.Visible = false continue end
+		if not (p1 and p2) or p1.Z <= 0 or p2.Z <= 0 then hideDraw(bone) continue end
 		bone.Visible = true
-		bone.BackgroundColor3 = C3("skeleton")
-		bone.Position = UDim2.fromOffset((p1.X + p2.X) / 2, (p1.Y + p2.Y) / 2)
-		bone.Size = UDim2.fromOffset(len, 1.5)
-		bone.Rotation = math.deg(math.atan2(dy, dx))
+		bone.Color = C3("skeleton")
+		bone.From = Vector2.new(p1.X, p1.Y)
+		bone.To = Vector2.new(p2.X, p2.Y)
 	end
-	for i = #list + 1, #e.bones do e.bones[i].Visible = false end
+	for i = #list + 1, #e.bones do hideDraw(e.bones[i]) end
 end
 
 local function draw(e, cam, root, headPart, humanoid, char, text, fallbackColor, origin, vp, distance, npc)
@@ -312,103 +279,118 @@ local function draw(e, cam, root, headPart, humanoid, char, text, fallbackColor,
 	if not center or center.Z <= 0 then hide(e) return center end
 
 	if center.X < 0 or center.X > vp.X or center.Y < 0 or center.Y > vp.Y then
-		for _, key in {"box","fill","name","dist","back","bar","snap","head"} do e[key].Visible = false end
-		for _, b in e.bones do b.Visible = false end
-		e.off.Visible = state.offscreen
-		if state.offscreen then
-			local x = math.clamp(center.X, 18, vp.X - 18)
-			local y = math.clamp(center.Y, 40, vp.Y - 18)
-			e.off.Position = UDim2.fromOffset(x, y)
-			e.off.Size = UDim2.fromOffset(9, 9)
-			e.off.BackgroundColor3 = C3(npc and "npc" or "offscreen")
+		hide(e)
+		if state.offscreen and e.off then
+			e.off.Visible = true
+			e.off.Position = Vector2.new(
+				math.clamp(center.X, 12, vp.X - 12),
+				math.clamp(center.Y, 36, vp.Y - 12)
+			)
+			e.off.Color = C3(npc and "npc" or "offscreen")
 		end
 		return center
 	end
-	e.off.Visible = false
 
 	if state.visibleOnly and headPart and not visible(cam, headPart, char) then hide(e) return center end
 
-	local top = project(cam, (headPart or root).Position + Vector3.new(0, 0.45, 0))
-	local bottom = project(cam, root.Position - Vector3.new(0, 0.95, 0))
+	local top = project(cam, (headPart or root).Position + Vector3.new(0, 0.4, 0))
+	local bottom = project(cam, root.Position - Vector3.new(0, 0.9, 0))
 	local minY, maxY
 	if top and bottom and top.Z > 0 and bottom.Z > 0 then
 		minY, maxY = math.min(top.Y, bottom.Y), math.max(top.Y, bottom.Y)
-	else minY, maxY = center.Y - 42, center.Y + 42 end
-	if maxY - minY < 6 then local mid = (minY + maxY) / 2; minY, maxY = mid - 24, mid + 24 end
-	local halfW = math.clamp((maxY - minY) * 0.3, 10, 72)
-	local minX, maxX = center.X - halfW, center.X + halfW
-	local width, height = math.max(2, maxX - minX), math.max(2, maxY - minY)
+	else minY, maxY = center.Y - 40, center.Y + 40 end
+	if maxY - minY < 6 then local mid = (minY + maxY) / 2; minY, maxY = mid - 22, mid + 22 end
+	local halfW = math.clamp((maxY - minY) * 0.28, 9, 60)
+	local position = Vector2.new(center.X - halfW, minY)
+	local size = Vector2.new(math.max(2, halfW * 2), math.max(2, maxY - minY))
 	local color = fallbackColor or C3(npc and "npc" or "box")
 
-	e.box.Visible = state.boxes
-	if state.boxes then
-		e.box.Position = UDim2.fromOffset(minX, minY)
-		e.box.Size = UDim2.fromOffset(width, height)
-		e.stroke.Color = color
+	if e.box then
+		e.box.Visible = state.boxes
+		if state.boxes then e.box.Position = position; e.box.Size = size; e.box.Color = color end
 	end
-	e.fill.Visible = state.boxes and state.filledBox
-	if e.fill.Visible then
-		e.fill.Position = e.box.Position
-		e.fill.Size = e.box.Size
-		e.fill.BackgroundColor3 = C3(npc and "npc" or "fill")
+	if e.fill then
+		e.fill.Visible = state.boxes and state.filledBox
+		if e.fill.Visible then e.fill.Position = position; e.fill.Size = size; e.fill.Color = C3(npc and "npc" or "fill") end
 	end
-	local ly = math.max(0, minY - 18)
-	e.name.Visible = state.names
-	if state.names then
-		e.name.Position = UDim2.fromOffset(minX, ly)
-		e.name.Size = UDim2.fromOffset(math.max(90, width), 16)
-		e.name.TextColor3 = C3(npc and "npc" or "name")
-		e.name.Text = text
+	local labelY = math.max(0, minY - 15)
+	if e.name then
+		e.name.Visible = state.names
+		if state.names then e.name.Position = Vector2.new(position.X, labelY); e.name.Color = C3(npc and "npc" or "name"); setText(e.name, text) end
 	end
-	e.dist.Visible = state.distance
-	if state.distance then
-		e.dist.Position = UDim2.fromOffset(math.max(0, maxX - 96), ly)
-		e.dist.Size = UDim2.fromOffset(96, 16)
-		e.dist.TextColor3 = C3("distance")
-		e.dist.Text = math.floor((distance or 0) + 0.5) .. "m"
+	if e.dist then
+		e.dist.Visible = state.distance
+		if state.distance then e.dist.Position = Vector2.new(position.X + size.X - 52, labelY); e.dist.Color = C3("distance"); setText(e.dist, math.floor((distance or 0) + 0.5) .. "m") end
 	end
 	local hp = humanoid and humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-	e.back.Visible = state.health
-	e.bar.Visible = state.health
-	if state.health then
-		e.back.Position = UDim2.fromOffset(minX, math.max(0, minY - 4))
-		e.back.Size = UDim2.fromOffset(width, 4)
-		e.bar.Position = e.back.Position
-		e.bar.Size = UDim2.fromOffset(math.max(1, width * hp), 4)
-		local hc = C3("health")
-		e.bar.BackgroundColor3 = hp < 0.35 and hc:Lerp(Color3.fromRGB(255, 60, 60), 0.6) or hc
+	if e.back then
+		e.back.Visible = state.health
+		if state.health then e.back.Position = Vector2.new(position.X, math.max(0, minY - 3)); e.back.Size = Vector2.new(size.X, 2) end
 	end
-	e.snap.Visible = state.snaplines
-	if state.snaplines then
-		local delta = Vector2.new(center.X, center.Y) - origin
-		local len = delta.Magnitude
-		if len > 2 then
-			e.snap.Position = UDim2.fromOffset(origin.X + delta.X / 2, origin.Y + delta.Y / 2)
-			e.snap.Size = UDim2.fromOffset(len, 1.5)
-			e.snap.Rotation = math.deg(math.atan2(delta.Y, delta.X))
-			e.snap.BackgroundColor3 = C3(npc and "npc" or "snapline")
-		else e.snap.Visible = false end
+	if e.bar then
+		e.bar.Visible = state.health
+		if state.health then
+			e.bar.Position = Vector2.new(position.X, math.max(0, minY - 3))
+			e.bar.Size = Vector2.new(math.max(1, size.X * hp), 2)
+			local hc = C3("health")
+			e.bar.Color = hp < 0.35 and hc:Lerp(Color3.fromRGB(255, 60, 60), 0.55) or hc
+		end
 	end
-	e.head.Visible = state.head
-	if state.head and headPart then
-		local hp2 = project(cam, headPart.Position)
-		if hp2 and hp2.Z > 0 then
-			e.head.Position = UDim2.fromOffset(hp2.X - 3, hp2.Y - 3)
-			e.head.Size = UDim2.fromOffset(6, 6)
-			e.head.BackgroundColor3 = C3(npc and "npc" or "head")
-		else e.head.Visible = false end
+	if e.snap then
+		e.snap.Visible = state.snaplines
+		if state.snaplines then
+			local target = Vector2.new(center.X, center.Y)
+			local delta = target - origin
+			if delta.Magnitude > 2 then
+				e.snap.From = origin
+				e.snap.To = target
+				e.snap.Color = C3(npc and "npc" or "snapline")
+			else e.snap.Visible = false end
+		end
+	end
+	if e.head then
+		e.head.Visible = state.head
+		if state.head and headPart then
+			local hp2 = project(cam, headPart.Position)
+			if hp2 and hp2.Z > 0 then e.head.Position = Vector2.new(hp2.X, hp2.Y); e.head.Color = C3(npc and "npc" or "head")
+			else e.head.Visible = false end
+		end
 	end
 	if state.skeleton then paintSkeleton(e, char, humanoid, cam) else
-		for _, b in e.bones do b.Visible = false end
+		for _, b in e.bones do hideDraw(b) end
 	end
 	return center
 end
 
+local STEP = 1 / 20
 local acc, npcAcc = 0, 0
+local function refreshDrawingColors()
+	if hitmark then hitmark.Color = C3("head") end
+	for _, e in entries do
+		if e.box then e.box.Color = C3("box") end
+		if e.fill then e.fill.Color = C3("fill") end
+		if e.name then e.name.Color = C3("name") end
+		if e.dist then e.dist.Color = C3("distance") end
+		if e.bar then e.bar.Color = C3("health") end
+		if e.snap then e.snap.Color = C3("snapline") end
+		if e.head then e.head.Color = C3("head") end
+		if e.off then e.off.Color = C3("offscreen") end
+		for _, b in e.bones do if b then b.Color = C3("skeleton") end end
+	end
+	for _, e in npcEntries do
+		if e.box then e.box.Color = C3("npc") end
+		if e.fill then e.fill.Color = C3("npc") end
+		if e.name then e.name.Color = C3("npc") end
+		if e.snap then e.snap.Color = C3("npc") end
+		if e.head then e.head.Color = C3("npc") end
+		if e.off then e.off.Color = C3("npc") end
+	end
+end
+
 local function update(dt)
-	if not state.enabled then return end
+	if not state.enabled or drawingBroken then return end
 	acc += dt
-	if acc < 1 / 24 then return end
+	if acc < STEP then return end
 	acc = 0
 	local cam = workspace.CurrentCamera
 	if not cam then return end
@@ -423,32 +405,35 @@ local function update(dt)
 			local char, humanoid = p.Character, p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 			if char and humanoid and humanoid.Health > 0 and not (state.teamCheck and myTeam and p.Team and p.Team == myTeam) then
 				alive[p] = true
-				local e = getEntry(p, entries)
-				local root, head = rootOf(char, humanoid), char:FindFirstChild("Head")
+				local root = rootOf(char, humanoid)
 				if root then
+					local e = getEntry(p, entries)
 					local color = C3("box")
 					if state.teamColors then pcall(function() local c = p.TeamColor.Color; if typeof(c) == "Color3" then color = c end end) end
 					local dist = myRoot and (myRoot.Position - root.Position).Magnitude or 0
 					if state.maxDistance and state.maxDistance > 0 and dist > state.maxDistance then hide(e)
 					else
-						local c = draw(e, cam, root, head, humanoid, char, p.DisplayName ~= "" and p.DisplayName or p.Name, color, origin, vp, dist, false)
+						local c = draw(e, cam, root, char:FindFirstChild("Head"), humanoid, char,
+							p.DisplayName ~= "" and p.DisplayName or p.Name, color, origin, vp, dist, false)
 						if c then closest = math.min(closest, (Vector2.new(c.X, c.Y) - origin).Magnitude) end
 					end
 				end
 			end
 		end
 	end
-	npcAcc += 1 / 24
-	if state.npcs and npcAcc >= 0.6 then
+	npcAcc += STEP
+	if state.npcs and npcAcc >= 1 then
 		npcAcc = 0
 		for _, e in npcEntries do hide(e) end
 		for _, obj in workspace:GetDescendants() do
 			if obj:IsA("Humanoid") and obj.Health > 0 then
 				local char = obj.Parent
 				if char and char:IsA("Model") then
-					local e = getEntry(obj, npcEntries)
 					local root = rootOf(char, obj)
-					if root then draw(e, cam, root, char:FindFirstChild("Head"), obj, char, char.Name, C3("npc"), origin, vp, 0, true) end
+					if root then
+						local e = getEntry(obj, npcEntries)
+						draw(e, cam, root, char:FindFirstChild("Head"), obj, char, char.Name, C3("npc"), origin, vp, 0, true)
+					end
 				end
 			end
 		end
@@ -457,24 +442,25 @@ local function update(dt)
 	end
 	for key, e in entries do
 		if not alive[key] then
-			hide(e)
+			for _, objKey in {"box", "fill", "name", "dist", "back", "bar", "snap", "head", "off"} do removeDraw(e[objKey]) end
+			for _, b in e.bones do removeDraw(b) end
 			entries[key] = nil
-			pcall(function()
-				e.box:Destroy(); e.stroke:Destroy(); e.fill:Destroy(); e.name:Destroy(); e.dist:Destroy()
-				e.back:Destroy(); e.bar:Destroy(); e.snap:Destroy(); e.head:Destroy(); e.off:Destroy()
-				for _, b in e.bones do b:Destroy() end
-			end)
 		end
 	end
-	hitmark.Visible = state.hitmarker and closest < 70
-	if hitmark.Visible then hitmark.TextColor3 = C3("head") end
+	if hitmark then
+		hitmark.Visible = state.hitmarker and closest < 55
+		if hitmark.Visible then hitmark.Color = C3("head") end
+	end
 end
 
-local conn = RunService.RenderStepped:Connect(function(dt)
-	local ok, err = pcall(update, dt)
-	if not ok then warn("Kokugan ESP stopped: " .. tostring(err)); pcall(function() conn:Disconnect() end) end
-end)
-
+if drawingBroken then
+	warn("Kokugan Menu: Drawing API unavailable on this executor")
+else
+	local conn = RunService.RenderStepped:Connect(function(dt)
+		local ok, err = pcall(update, dt)
+		if not ok then warn("Kokugan ESP stopped: " .. tostring(err)); pcall(function() conn:Disconnect() end) end
+	end)
+end
 -- ---------- Kokugan Menu ----------
 local panel = Instance.new("Frame")
 panel.Name = "KokuganMenuPanel"
@@ -731,17 +717,7 @@ local function applyPreview()
 	colorCache[activeKey] = Color3.fromRGB(state.colors[activeKey][1], state.colors[activeKey][2], state.colors[activeKey][3])
 	preview.BackgroundColor3 = C3(activeKey)
 	if swatches[activeKey] then swatches[activeKey].BackgroundColor3 = C3(activeKey) end
-	pcall(function()
-		for _, e in entries do
-			e.stroke.Color = C3("box")
-			e.fill.BackgroundColor3 = C3("fill")
-			e.snap.BackgroundColor3 = C3("snapline")
-			e.head.BackgroundColor3 = C3("head")
-			e.off.BackgroundColor3 = C3("offscreen")
-			for _, b in e.bones do b.BackgroundColor3 = C3("skeleton") end
-		end
-		for _, e in npcEntries do if e.stroke then e.stroke.Color = C3("npc") end end
-	end)
+	pcall(refreshDrawingColors)
 end
 local function refreshHsv()
 	hLabel.Text = "Hue       " .. hv[1]
