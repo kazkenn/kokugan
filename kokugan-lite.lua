@@ -16,6 +16,7 @@ local GLASS = Color3.fromRGB(18, 16, 18)
 local CARD = Color3.fromRGB(42, 26, 30)
 local LINK = "https://kokugan.wtf"
 local CONFIG = "Kokugan/esp_studio.json"
+local CONFIG_VERSION = 2
 
 local DEFAULT_COLORS = {
 	box = {255, 80, 80},
@@ -31,6 +32,7 @@ local DEFAULT_COLORS = {
 }
 
 local state = {
+	configVersion = CONFIG_VERSION,
 	enabled = true,
 	boxes = true,
 	filledBox = false,
@@ -79,6 +81,16 @@ local function loadConfig()
 			state[key] = value
 		end
 	end
+	if data.configVersion ~= CONFIG_VERSION then
+		state.filledBox = false
+		state.snaplines = false
+		state.head = false
+		state.offscreen = false
+		state.hitmarker = false
+		state.npcs = false
+		state.maxDistance = 0
+	end
+	state.configVersion = CONFIG_VERSION
 	refreshCache()
 end
 loadConfig()

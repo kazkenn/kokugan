@@ -14694,31 +14694,35 @@ makeFloatingPanel local makePanelTitleBar=env.makePanelTitleBar local players=
 env.players local runService=env.runService local screen=env.screen local tween=
 env.tween local userInputService=env.userInputService if type(_G._nvUniversalEsp
 )=='table'then return _G._nvUniversalEsp end local CONFIG_FILE=
-'Kokugan/universal_esp.json'local hs=game:GetService('HttpService')local
-DEFAULT_COLORS={box={255,80,80},fill={120,20,26},name={255,140,140},distance={
-235,110,110},health={90,225,130},snapline={255,80,80},skeleton={255,150,60},head
-={255,220,80},offscreen={255,80,80},npc={255,80,80}}local state={enabled=false,
-boxes=true,filledBox=false,names=true,distance=true,health=true,hitmarker=false,
-offscreen=false,skeleton=false,head=false,snaplines=false,teamCheck=true,
-teamColors=false,visibleOnly=false,npcs=false,maxDistance=0,boxThickness=1,
-colors=DEFAULT_COLORS}local API={}local setters={}local panel,colorPicker local
-entries={}local conns={}local scanAcc,renderAcc=0,0 local saveToken=0 local
-swatchButtons={}local RENDER_STEP=1/20 local rayParams=RaycastParams.new()
-rayParams.FilterType=Enum.RaycastFilterType.Exclude local lastRayChar=nil local
-colorCache={}local function themeColor()if typeof(_G._nv_themeColor)=='Color3'
-then return _G._nv_themeColor end return C.ACCENT or Color3.fromRGB(230,30,30)
-end local function refreshColorCache()for key,rgb in state.colors do colorCache[
-key]=Color3.fromRGB(rgb[1],rgb[2],rgb[3])end end local function colorOf(key)
-return colorCache[key]or Color3.fromRGB(255,80,80)end local function loadConfig(
-)if not(type(isfile)=='function'and type(readfile)=='function')then return end
-local ok,data=pcall(function()return isfile(CONFIG_FILE)and hs:JSONDecode(
-readfile(CONFIG_FILE))or nil end)if not(ok and type(data)=='table')then return
-end for key,value in data do if key=='colors'and type(value)=='table'then for
-colorKey,rgb in value do if state.colors[colorKey]and type(rgb)=='table'and#rgb
-==3 then state.colors[colorKey]={math.clamp(math.floor(tonumber(rgb[1])or 255),0
-,255),math.clamp(math.floor(tonumber(rgb[2])or 255),0,255),math.clamp(math.
-floor(tonumber(rgb[3])or 255),0,255)}end end elseif state[key]~=nil and type(
-state[key])==type(value)then state[key]=value end end end local function
+'Kokugan/universal_esp.json'local CONFIG_VERSION=2 local hs=game:GetService(
+'HttpService')local DEFAULT_COLORS={box={255,80,80},fill={120,20,26},name={255,
+140,140},distance={235,110,110},health={90,225,130},snapline={255,80,80},
+skeleton={255,150,60},head={255,220,80},offscreen={255,80,80},npc={255,80,80}}
+local state={configVersion=CONFIG_VERSION,enabled=false,boxes=true,filledBox=
+false,names=true,distance=true,health=true,hitmarker=false,offscreen=false,
+skeleton=false,head=false,snaplines=false,teamCheck=true,teamColors=false,
+visibleOnly=false,npcs=false,maxDistance=0,boxThickness=1,colors=DEFAULT_COLORS}
+local API={}local setters={}local panel,colorPicker local entries={}local conns=
+{}local scanAcc,renderAcc=0,0 local saveToken=0 local swatchButtons={}local
+RENDER_STEP=1/20 local rayParams=RaycastParams.new()rayParams.FilterType=Enum.
+RaycastFilterType.Exclude local lastRayChar=nil local colorCache={}
+local function themeColor()if typeof(_G._nv_themeColor)=='Color3'then return _G.
+_nv_themeColor end return C.ACCENT or Color3.fromRGB(230,30,30)end
+local function refreshColorCache()for key,rgb in state.colors do colorCache[key]
+=Color3.fromRGB(rgb[1],rgb[2],rgb[3])end end local function colorOf(key)return
+colorCache[key]or Color3.fromRGB(255,80,80)end local function loadConfig()if not
+(type(isfile)=='function'and type(readfile)=='function')then return end local ok
+,data=pcall(function()return isfile(CONFIG_FILE)and hs:JSONDecode(readfile(
+CONFIG_FILE))or nil end)if not(ok and type(data)=='table')then return end for
+key,value in data do if key=='colors'and type(value)=='table'then for colorKey,
+rgb in value do if state.colors[colorKey]and type(rgb)=='table'and#rgb==3 then
+state.colors[colorKey]={math.clamp(math.floor(tonumber(rgb[1])or 255),0,255),
+math.clamp(math.floor(tonumber(rgb[2])or 255),0,255),math.clamp(math.floor(
+tonumber(rgb[3])or 255),0,255)}end end elseif state[key]~=nil and type(state[key
+])==type(value)then state[key]=value end end if data.configVersion~=
+CONFIG_VERSION then state.filledBox=false state.snaplines=false state.head=false
+state.offscreen=false state.hitmarker=false state.npcs=false state.maxDistance=0
+state.boxThickness=1 end state.configVersion=CONFIG_VERSION end local function
 saveConfig()if type(writefile)~='function'then return end pcall(function()if
 type(isfolder)=='function'and not isfolder('Kokugan')then makefolder('Kokugan')
 end writefile(CONFIG_FILE,hs:JSONEncode(state))end)end loadConfig()
