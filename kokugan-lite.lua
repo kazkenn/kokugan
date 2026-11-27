@@ -1,4 +1,4 @@
--- Kokugan Lite - full-body ESP + tiny visible menu + aimbot. Xeno / Drawing API.
+-- Kokugan Lite - full customizable menu, keybinds, full-body ESP and aimbot.
 local G = type(getgenv) == "function" and getgenv() or _G
 local old = G._KokuganLite
 if type(old) == "table" and type(old.stop) == "function" then pcall(old.stop) end
@@ -10,26 +10,36 @@ local UIS = game:GetService("UserInputService")
 local lp = Players.LocalPlayer
 
 local PALETTE = {
-	{230, 60, 60}, {255, 150, 60}, {255, 220, 80}, {90, 220, 140},
-	{80, 220, 255}, {90, 130, 255}, {200, 100, 255}, {255, 255, 255},
+	{230, 60, 60}, {255, 120, 60}, {255, 215, 80}, {90, 220, 140},
+	{80, 220, 255}, {95, 135, 255}, {200, 100, 255}, {255, 255, 255},
 }
 local MODES = {"Enemies", "Team", "Both"}
+local AIM_PARTS = {"Head", "Torso"}
 
-local state = {
-	enabled = true,
-	mode = "Both",
-	names = true,
-	distance = true,
-	health = true,
-	skeleton = true,
-	head = true,
-	opacity = 5,
-	boxThickness = 1,
-	textSize = 12,
-	enemyIndex = 1,
-	teamIndex = 4,
-	aimEnabled = false,
-	aimFov = 35,
+local STATE = {
+	enabled = true, boxes = true, filled = false, names = true, distance = true,
+	health = true, skeleton = true, head = true, offscreen = false, snaplines = false,
+	teamCheck = true, teamColors = true, visibleOnly = false, npcs = false,
+	mode = "Both", maxDistance = 0, opacity = 5, thickness = 1, textSize = 12,
+	aim = false, aimPart = "Head", aimFov = 35, aimSmooth = 0,
+	accent = 1, guiOpacity = 3,
+}
+
+local COLORS = {
+	enemy = {230, 60, 60}, team = {80, 220, 255}, fill = {230, 60, 60},
+	name = {255, 255, 255}, distance = {200, 200, 200}, health = {90, 220, 140},
+	skeleton = {255, 255, 255}, head = {230, 60, 60}, snapline = {230, 60, 60},
+	offscreen = {230, 60, 60}, npc = {200, 100, 255},
+}
+local COLOR_INDEX = {
+	enemy = 1, team = 5, fill = 1, name = 8, distance = 8, health = 4,
+	skeleton = 8, head = 1, snapline = 1, offscreen = 1, npc = 7,
+}
+
+local BINDS = {
+	menu = "RightShift", esp = "RightControl", aim = "RightAlt",
+	skeleton = "K", filled = "B", snaplines = "L",
+	offscreen = "O", teamCheck = "T", panic = "P",
 }
 
 if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
@@ -42,29 +52,105 @@ if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
 end
 
 local function rgb(t) return Color3.fromRGB(t[1], t[2], t[3]) end
-local function enemyColor() return rgb(PALETTE[state.enemyIndex]) end
-local function teamColor() return rgb(PALETTE[state.teamIndex]) end
-local function alphaValue() return 1 - (math.clamp(state.opacity, 0, 10) / 10) end
-local function clearTable(t) for k in pairs(t) do t[k] = nil end end
+local function accent() return rgb(PALETTE[STATE.accent]) end
+local function alpha() return 1 - (math.clamp(STATE.opacity, 0, 10) / 10) end
+local function clear(t) for k in pairs(t) do t[k] = nil end end
+local function cl(v, a, b) return math.clamp(v, a, b) end
 
-local entries = {}
-local currentEnemyColor = enemyColor()
-local currentTeamColor = teamColor()
-local refreshGui = function() end
+local function colorFor(key) return rgb(COLORS[key] or PALETTE[1]) end
+local function refreshColorCache()
+	for key, index in pairs(COLOR_INDEX) do COLORS[key] = PALETTE[index] end
+end
+refreshColorCache()
 
-local function newEsp(kind)
+local entries, npcEntries = {}, {}
+local cache = {}
+local function cacheColors()
+	for key in pairs(COLORS) do cache[key] = colorFor(key) end
+end
+cacheColors()
+
+local function newDraw(kind)
 	local ok, obj = pcall(function() return Drawing.new(kind) end)
 	if ok then return obj end
 	return nil
 end
-
-local function hideDraw(obj) if obj then pcall(function() obj.Visible = false end) end end
-local function removeDraw(obj)
-	if not obj then return end
-	pcall(function() obj.Visible = false end)
-	pcall(function() if obj.Remove then obj:Remove() end end)
+local function hide(o) if o then pcall(function() o.Visible = false end) end end
+local function remove(o)
+	if not o then return end
+	pcall(function() o.Visible = false end)
+	pcall(function() if o.Remove then o:Remove() end end)
 end
-local function setText(obj, text) if obj and obj.Text ~= text then obj.Text = text end end
+local function setText(o, s) if o and o.Text ~= s then o.Text = s end end
+
+local KEYS = {"box", "fill", "name", "dist", "back", "bar", "head", "off", "snap"}
+local function makeEntry(store, key)
+	local e = {bones = {}}
+	e.box = newDraw("Square"); if e.box then pcall(function() e.box.Thickness = STATE.thickness; e.box.Filled = false; e.box.Transparency = alpha(); e.box.Visible = false end) end
+	e.fill = newDraw("Square"); if e.fill then pcall(function() e.fill.Filled = true; e.fill.Transparency = 0.85; e.fill.Visible = false end) end
+	e.name = newDraw("Text"); if e.name then pcall(function() e.name.Size = STATE.textSize; e.name.Transparency = alpha(); e.name.Visible = false end) end
+	e.dist = newDraw("Text"); if e.dist then pcall(function() e.dist.Size = math.max(9, STATE.textSize - 1); e.dist.Transparency = alpha(); e.dist.Visible = false end) end
+	e.back = newDraw("Square"); if e.back then pcall(function() e.back.Filled = true; e.back.Transparency = math.min(0.9, alpha() + 0.15); e.back.Visible = false end) end
+	e.bar = newDraw("Square"); if e.bar then pcall(function() e.bar.Filled = true; e.bar.Transparency = alpha(); e.bar.Visible = false end) end
+	e.head = newDraw("Circle"); if e.head then pcall(function() e.head.Radius = 2.5; e.head.Filled = true; e.head.Transparency = alpha(); e.head.Visible = false end) end
+	e.off = newDraw("Circle"); if e.off then pcall(function() e.off.Radius = 3; e.off.Filled = true; e.off.Transparency = alpha(); e.off.Visible = false end) end
+	e.snap = newDraw("Line"); if e.snap then pcall(function() e.snap.Thickness = 1; e.snap.Transparency = alpha() + 0.1; e.snap.Visible = false end) end
+	store[key] = e
+	return e
+end
+
+local function hideEntry(e)
+	for _, k in KEYS do hide(e[k]) end
+	for _, b in e.bones do hide(b) end
+end
+local function destroyEntry(e)
+	for _, k in KEYS do remove(e[k]) end
+	for _, b in e.bones do remove(b) end
+end
+local function getEntry(store, key)
+	local e = store[key]
+	if not e then e = makeEntry(store, key) end
+	return e
+end
+
+local function project(cam, pos)
+	local ok, p = pcall(function() return cam:WorldToViewportPoint(pos) end)
+	if ok then return p end
+	return nil
+end
+local function rootOf(char, humanoid)
+	local r = humanoid and humanoid.RootPart or nil
+	if r and r.Parent then return r end
+	r = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+	if r and r.Parent then return r end
+	return char and char:FindFirstChildWhichIsA("BasePart") or nil
+end
+local function bounds(cam, root, head)
+	local c = project(cam, root.Position)
+	if not c or c.Z <= 0 then return nil end
+	local vp = cam.ViewportSize
+	if c.X < -400 or c.X > vp.X + 400 or c.Y < -400 or c.Y > vp.Y + 400 then return nil end
+	local top = head and project(cam, head.Position + Vector3.new(0, 0.4, 0)) or nil
+	local bottom = project(cam, root.Position - Vector3.new(0, 0.9, 0))
+	local minY, maxY
+	if top and bottom and top.Z > 0 and bottom.Z > 0 then
+		minY, maxY = math.min(top.Y, bottom.Y), math.max(top.Y, bottom.Y)
+	else minY, maxY = c.Y - 40, c.Y + 40 end
+	if maxY - minY < 6 then local mid = (minY + maxY) / 2; minY, maxY = mid - 22, mid + 22 end
+	local half = cl((maxY - minY) * 0.28, 9, 60)
+	return c, c.X - half, minY, c.X + half, maxY
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+local lastChar
+local function visible(cam, head, char)
+	local mine = lp and lp.Character or nil
+	if lastChar ~= mine then lastChar = mine; rayParams.FilterDescendantsInstances = mine and {mine} or {} end
+	local ok, hit = pcall(function() return workspace:Raycast(cam.CFrame.Position, head.Position - cam.CFrame.Position, rayParams) end)
+	if not ok or not hit then return true end
+	return hit.Instance and hit.Instance:IsDescendantOf(char) or false
+end
 
 local R15 = {
 	{"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
@@ -73,462 +159,442 @@ local R15 = {
 	{"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
 	{"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"},
 }
-local R6 = {
-	{"Head", "Torso"}, {"Torso", "LeftArm"}, {"Torso", "RightArm"},
-	{"Torso", "LeftLeg"}, {"Torso", "RightLeg"},
-}
-local ESP_KEYS = {"box", "name", "dist", "back", "bar", "head"}
-
-local function makeEntry()
-	local e = {bones = {}}
-	local a = alphaValue()
-	e.box = newEsp("Square")
-	if e.box then pcall(function()
-		e.box.Thickness = state.boxThickness; e.box.Filled = false; e.box.Transparency = a; e.box.Visible = false
-	end) end
-	e.name = newEsp("Text")
-	if e.name then pcall(function()
-		e.name.Size = state.textSize; e.name.Transparency = a; e.name.Visible = false
-	end) end
-	e.dist = newEsp("Text")
-	if e.dist then pcall(function()
-		e.dist.Size = math.max(9, state.textSize - 1); e.dist.Transparency = a; e.dist.Visible = false
-	end) end
-	e.back = newEsp("Square")
-	if e.back then pcall(function()
-		e.back.Filled = true; e.back.Transparency = math.min(0.9, a + 0.15); e.back.Visible = false
-	end) end
-	e.bar = newEsp("Square")
-	if e.bar then pcall(function()
-		e.bar.Filled = true; e.bar.Transparency = a; e.bar.Visible = false
-	end) end
-	e.head = newEsp("Circle")
-	if e.head then pcall(function()
-		e.head.Radius = 2.5; e.head.Filled = true; e.head.Transparency = a; e.head.Visible = false
-	end) end
-	return e
-end
-
-local function hideEntry(e)
-	for _, k in ESP_KEYS do hideDraw(e[k]) end
-	for _, b in e.bones do hideDraw(b) end
-end
-
-local function destroyEntry(e)
-	for _, k in ESP_KEYS do removeDraw(e[k]) end
-	for _, b in e.bones do removeDraw(b) end
-end
-
-local function getEntry(player)
-	local e = entries[player]
-	if not e then e = makeEntry(); entries[player] = e end
-	return e
-end
-
-local function project(cam, pos)
-	local ok, point = pcall(function() return cam:WorldToViewportPoint(pos) end)
-	if ok then return point end
-	return nil
-end
-
-local function rootOf(char, humanoid)
-	local root = humanoid and humanoid.RootPart or nil
-	if root and root.Parent then return root end
-	root = char and char:FindFirstChild("HumanoidRootPart")
-	if root and root.Parent then return root end
-	root = char and (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
-	if root and root.Parent then return root end
-	return char and char:FindFirstChildWhichIsA("BasePart") or nil
-end
-
-local function getBounds(cam, root, head)
-	local center = project(cam, root.Position)
-	if not center or center.Z <= 0 then return nil end
-	if center.X < 0 or center.X > cam.ViewportSize.X or center.Y < 0 or center.Y > cam.ViewportSize.Y then return nil end
-	local top = project(cam, (head or root).Position + Vector3.new(0, 0.4, 0))
-	local bottom = project(cam, root.Position - Vector3.new(0, 0.9, 0))
-	local minY, maxY
-	if top and bottom and top.Z > 0 and bottom.Z > 0 then
-		minY, maxY = math.min(top.Y, bottom.Y), math.max(top.Y, bottom.Y)
-	else
-		minY, maxY = center.Y - 40, center.Y + 40
-	end
-	if maxY - minY < 6 then
-		local mid = (minY + maxY) / 2
-		minY, maxY = mid - 22, mid + 22
-	end
-	local half = math.clamp((maxY - minY) * 0.28, 9, 60)
-	return center, center.X - half, minY, center.X + half, maxY
-end
+local R6 = {{"Head", "Torso"}, {"Torso", "LeftArm"}, {"Torso", "RightArm"}, {"Torso", "LeftLeg"}, {"Torso", "RightLeg"}}
 
 local function paintSkeleton(e, char, humanoid, cam, col, a)
 	local list = humanoid.RigType == Enum.HumanoidRigType.R15 and R15 or R6
 	for i = 1, #list do
 		local line = e.bones[i]
-		if not line then
-			line = newEsp("Line")
-			if line then pcall(function() line.Thickness = 1; line.Transparency = a end) end
-			e.bones[i] = line
-		end
-		local partA = char:FindFirstChild(list[i][1])
-		local partB = char:FindFirstChild(list[i][2])
-		if line and partA and partB then
-			local p1 = project(cam, partA.Position)
-			local p2 = project(cam, partB.Position)
+		if not line then line = newDraw("Line"); if line then pcall(function() line.Thickness = 1 end) end; e.bones[i] = line end
+		local a1 = char:FindFirstChild(list[i][1])
+		local b1 = char:FindFirstChild(list[i][2])
+		if line and a1 and b1 then
+			local p1, p2 = project(cam, a1.Position), project(cam, b1.Position)
 			if p1 and p2 and p1.Z > 0 and p2.Z > 0 then
-				line.Visible = true
-				line.Color = col
-				line.Transparency = a
-				line.From = Vector2.new(p1.X, p1.Y)
-				line.To = Vector2.new(p2.X, p2.Y)
-			else hideDraw(line) end
-		else hideDraw(line) end
+				line.Visible = true; line.Color = col; line.Transparency = a
+				line.From = Vector2.new(p1.X, p1.Y); line.To = Vector2.new(p2.X, p2.Y)
+			else hide(line) end
+		else hide(line) end
 	end
-	for i = #list + 1, #e.bones do hideDraw(e.bones[i]) end
+	for i = #list + 1, #e.bones do hide(e.bones[i]) end
 end
 
+local function drawTarget(e, cam, root, head, humanoid, char, text, col, origin, vp, distance, isNpc)
+	local center, minX, minY, maxX, maxY = bounds(cam, root, head)
+	if not center then hideEntry(e); return nil end
+
+	if center.X < 0 or center.X > vp.X or center.Y < 0 or center.Y > vp.Y then
+		hideEntry(e)
+		if STATE.offscreen and e.off then
+			e.off.Visible = true
+			e.off.Position = Vector2.new(cl(center.X, 10, vp.X - 10), cl(center.Y, 34, vp.Y - 10))
+			e.off.Color = isNpc and cache.npc or cache.offscreen
+		end
+		return center
+	end
+
+	if STATE.visibleOnly and head and not visible(cam, head, char) then hideEntry(e); return center end
+
+	local width = math.max(2, maxX - minX)
+	local height = math.max(2, maxY - minY)
+	local a = alpha()
+	local hp = humanoid.MaxHealth > 0 and cl(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
+
+	if e.box then e.box.Visible = STATE.boxes; if STATE.boxes then e.box.Position = Vector2.new(minX, minY); e.box.Size = Vector2.new(width, height); e.box.Color = col; e.box.Transparency = a; e.box.Thickness = STATE.thickness end end
+	if e.fill then e.fill.Visible = STATE.boxes and STATE.filled; if STATE.boxes and STATE.filled then e.fill.Position = Vector2.new(minX, minY); e.fill.Size = Vector2.new(width, height); e.fill.Color = isNpc and cache.npc or cache.fill end end
+	if e.name then e.name.Visible = STATE.names; if STATE.names then e.name.Position = Vector2.new(minX, math.max(0, minY - 15)); e.name.Color = isNpc and cache.npc or cache.name; e.name.Transparency = a; e.name.Size = STATE.textSize; setText(e.name, text) end end
+	if e.dist then e.dist.Visible = STATE.distance; if STATE.distance then e.dist.Position = Vector2.new(maxX - 52, math.max(0, minY - 15)); e.dist.Color = cache.distance; e.dist.Transparency = a; e.dist.Size = math.max(9, STATE.textSize - 1); setText(e.dist, math.floor(distance + 0.5) .. "m") end end
+	if e.back then e.back.Visible = STATE.health; if STATE.health then e.back.Position = Vector2.new(minX, math.max(0, minY - 3)); e.back.Size = Vector2.new(width, 2) end end
+	if e.bar then e.bar.Visible = STATE.health; if STATE.health then e.bar.Position = Vector2.new(minX, math.max(0, minY - 3)); e.bar.Size = Vector2.new(math.max(1, width * hp), 2); e.bar.Color = cache.health; e.bar.Transparency = a end end
+	if e.head then e.head.Visible = STATE.head and head ~= nil; if STATE.head and head then local h = project(cam, head.Position); if h and h.Z > 0 then e.head.Position = Vector2.new(h.X, h.Y); e.head.Color = isNpc and cache.npc or cache.head; e.head.Transparency = a else e.head.Visible = false end end end
+	if e.snap then e.snap.Visible = STATE.snaplines; if STATE.snaplines then local target = Vector2.new(center.X, center.Y); if (target - origin).Magnitude > 2 then e.snap.From = origin; e.snap.To = target; e.snap.Color = isNpc and cache.npc or cache.snapline; e.snap.Transparency = a + 0.1 else e.snap.Visible = false end end end
+	if STATE.skeleton then paintSkeleton(e, char, humanoid, cam, isNpc and cache.npc or cache.skeleton, a) else for _, b in e.bones do hide(b) end end
+	return center
+end
+
+local npcAcc = 0
 local function update()
-	if not state.enabled then return end
+	if not STATE.enabled then return end
 	local cam = workspace.CurrentCamera
 	if not cam then return end
+	local vp = cam.ViewportSize
+	local origin = Vector2.new(vp.X / 2, vp.Y)
 	local myChar = lp and lp.Character or nil
 	local myHumanoid = myChar and myChar:FindFirstChildOfClass("Humanoid") or nil
 	local myRoot = rootOf(myChar, myHumanoid)
 	local myTeam = lp and lp.Team or nil
-	local a = alphaValue()
 	local alive = {}
 
-	for _, player in Players:GetPlayers() do
-		if player ~= lp then
-			local char = player.Character
+	for _, p in Players:GetPlayers() do
+		if p ~= lp then
+			local char = p.Character
 			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 			if char and humanoid and humanoid.Health > 0 then
-				alive[player] = true
-				local sameTeam = myTeam ~= nil and player.Team == myTeam
-				if (state.mode == "Enemies" and sameTeam) or (state.mode == "Team" and not sameTeam) then
-					local e = entries[player]
-					if e then hideEntry(e) end
+				alive[p] = true
+				local same = myTeam ~= nil and p.Team == myTeam
+				if (STATE.mode == "Enemies" and same) or (STATE.mode == "Team" and not same) or (STATE.teamCheck and same and STATE.mode == "Enemies") then
+					local e = entries[p]; if e then hideEntry(e) end
 				else
 					local root = rootOf(char, humanoid)
-					local headPart = char:FindFirstChild("Head")
 					if root then
-						local e = getEntry(player)
-						local center, minX, minY, maxX, maxY = getBounds(cam, root, headPart)
-						if not center then
-							hideEntry(e)
-						else
-							local distance = myRoot and (myRoot.Position - root.Position).Magnitude or 0
-							local col = sameTeam and currentTeamColor or currentEnemyColor
-							local width = math.max(2, maxX - minX)
-							local height = math.max(2, maxY - minY)
-							local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-
-							if e.box then
-								e.box.Visible = true; e.box.Position = Vector2.new(minX, minY)
-								e.box.Size = Vector2.new(width, height); e.box.Color = col
-								e.box.Transparency = a; e.box.Thickness = state.boxThickness
-							end
-							if e.name then
-								e.name.Visible = state.names
-								if state.names then
-									e.name.Position = Vector2.new(minX, math.max(0, minY - 15))
-									e.name.Color = col; e.name.Transparency = a; e.name.Size = state.textSize
-									setText(e.name, player.DisplayName ~= "" and player.DisplayName or player.Name)
-								end
-							end
-							if e.dist then
-								e.dist.Visible = state.distance
-								if state.distance then
-									e.dist.Position = Vector2.new(maxX - 52, math.max(0, minY - 15))
-									e.dist.Color = col; e.dist.Transparency = a
-									e.dist.Size = math.max(9, state.textSize - 1)
-									setText(e.dist, math.floor(distance + 0.5) .. "m")
-								end
-							end
-							if e.back then
-								e.back.Visible = state.health
-								if state.health then
-									e.back.Position = Vector2.new(minX, math.max(0, minY - 3))
-									e.back.Size = Vector2.new(width, 2)
-									e.back.Transparency = math.min(0.9, a + 0.15)
-								end
-							end
-							if e.bar then
-								e.bar.Visible = state.health
-								if state.health then
-									e.bar.Position = Vector2.new(minX, math.max(0, minY - 3))
-									e.bar.Size = Vector2.new(math.max(1, width * hp), 2)
-									e.bar.Color = col; e.bar.Transparency = a
-								end
-							end
-							if e.head then
-								e.head.Visible = state.head and headPart ~= nil
-								if state.head and headPart then
-									local hp2 = project(cam, headPart.Position)
-									if hp2 and hp2.Z > 0 then
-										e.head.Position = Vector2.new(hp2.X, hp2.Y)
-										e.head.Color = col; e.head.Transparency = a
-									else e.head.Visible = false end
-								end
-							end
-							if state.skeleton then paintSkeleton(e, char, humanoid, cam, col, a)
-							else for _, b in e.bones do hideDraw(b) end end
-						end
+						local e = getEntry(entries, p)
+						local col = STATE.teamColors and same and rgb(p.TeamColor.Color) or cache.enemy
+						local dist = myRoot and (myRoot.Position - root.Position).Magnitude or 0
+						if STATE.maxDistance > 0 and dist > STATE.maxDistance then hideEntry(e)
+						else drawTarget(e, cam, root, char:FindFirstChild("Head"), humanoid, char, p.DisplayName ~= "" and p.DisplayName or p.Name, col, origin, vp, dist, false) end
 					end
 				end
 			end
 		end
 	end
 
-	for player, e in pairs(entries) do
-		if not alive[player] then destroyEntry(e); entries[player] = nil end
+	npcAcc += 1 / 60
+	if STATE.npcs and npcAcc >= 0.5 then
+		npcAcc = 0
+		local liveNpc = {}
+		for _, e in npcEntries do hideEntry(e) end
+		for _, obj in workspace:GetDescendants() do
+			if obj:IsA("Humanoid") and obj.Health > 0 then
+				local char = obj.Parent
+				if char and char:IsA("Model") then
+					local root = rootOf(char, obj)
+					if root then
+						liveNpc[obj] = true
+						local e = getEntry(npcEntries, obj)
+						drawTarget(e, cam, root, char:FindFirstChild("Head"), obj, char, char.Name, cache.npc, origin, vp, 0, true)
+					end
+				end
+			end
+		end
+		for obj, e in npcEntries do if not liveNpc[obj] then destroyEntry(e); npcEntries[obj] = nil end end
+	elseif not STATE.npcs then
+		for _, e in npcEntries do hideEntry(e) end
 	end
+
+	for p, e in entries do if not alive[p] then destroyEntry(e); entries[p] = nil end end
 end
 
 local function applyAim()
+	if not STATE.aim then return end
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local myTeam = lp and lp.Team or nil
 	local look = cam.CFrame.LookVector
 	local origin = cam.CFrame.Position
-	local best, bestAngle = nil, state.aimFov
-	for _, player in Players:GetPlayers() do
-		if player ~= lp then
-			local char = player.Character
+	local best, bestAngle = nil, STATE.aimFov
+	for _, p in Players:GetPlayers() do
+		if p ~= lp then
+			local char = p.Character
 			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 			if char and humanoid and humanoid.Health > 0 then
-				local sameTeam = myTeam ~= nil and player.Team == myTeam
-				local valid = state.mode == "Both"
-					or (state.mode == "Enemies" and not sameTeam)
-					or (state.mode == "Team" and sameTeam)
-				if valid then
-					local head = char:FindFirstChild("Head")
-					if head then
-						local delta = head.Position - origin
-						local dist = delta.Magnitude
-						if dist > 0 then
-							local angle = math.deg(math.acos(math.clamp(delta.Unit:Dot(look), -1, 1)))
-							if angle < bestAngle then bestAngle = angle; best = head end
+				local same = myTeam ~= nil and p.Team == myTeam
+				if (STATE.mode == "Both") or (STATE.mode == "Enemies" and not same) or (STATE.mode == "Team" and same) then
+					local part = char:FindFirstChild(STATE.aimPart) or char:FindFirstChild("Head")
+					if part then
+						local delta = part.Position - origin
+						if delta.Magnitude > 0 then
+							local angle = math.deg(math.acos(cl(delta.Unit:Dot(look), -1, 1)))
+							if angle < bestAngle then bestAngle = angle; best = part end
 						end
 					end
 				end
 			end
 		end
 	end
-	if best then cam.CFrame = CFrame.new(cam.CFrame.Position, best.Position) end
+	if best then
+		local targetCF = CFrame.new(cam.CFrame.Position, best.Position)
+		cam.CFrame = STATE.aimSmooth > 0 and cam.CFrame:Lerp(targetCF, 1 / (STATE.aimSmooth + 1)) or targetCF
+	end
 end
 
--- ---------- Visible Roblox GUI ----------
-local screen
-local valueOpacity, valueThick, valueText, valueFov
-local enemySwatch, teamSwatch
-local buttons = {}
+-- ---------- GUI ----------
+local screen, panel, header
+local pages = {}
+local toggleUI, sliderUI, swatchUI, bindUI = {}, {}, {}, {}
+local waitingBind = nil
+local refreshGUI = function() end
 
-local function makeButton(id, text, x, y, w, h, callback, bg)
-	local b = Instance.new("TextButton")
-	b.Name = id
-	b.Parent = screen.KokuganPanel
-	b.Position = UDim2.fromOffset(x, y)
-	b.Size = UDim2.fromOffset(w, h)
-	b.BackgroundColor3 = bg or Color3.fromRGB(48, 26, 30)
-	b.BackgroundTransparency = 0.05
-	b.BorderSizePixel = 0
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 11
-	b.TextColor3 = Color3.fromRGB(255, 245, 245)
-	b.Text = text
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = b
-	b.MouseButton1Click:Connect(function() pcall(callback) end)
-	buttons[id] = b
+local function inst(class, parent, props)
+	local o = Instance.new(class)
+	if props then for k, v in props do o[k] = v end end
+	if parent then o.Parent = parent end
+	return o
+end
+
+local function corner(parent, radius)
+	local c = inst("UICorner", parent, {CornerRadius = UDim.new(0, radius or 6)})
+	return c
+end
+
+local function textButton(parent, text, x, y, w, h, callback, bg)
+	local b = inst("TextButton", parent, {
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = bg or Color3.fromRGB(42, 24, 28), BackgroundTransparency = 0.05,
+		BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 10,
+		TextColor3 = Color3.fromRGB(255, 245, 245), Text = text,
+	})
+	corner(b, 5)
+	b.MouseButton1Click:Connect(function() if callback then pcall(callback) end end)
 	return b
 end
 
-local function makeLabel(text, x, y, w, size, color)
-	local l = Instance.new("TextLabel")
-	l.Parent = screen.KokuganPanel
-	l.Position = UDim2.fromOffset(x, y)
-	l.Size = UDim2.fromOffset(w, 18)
-	l.BackgroundTransparency = 1
-	l.BorderSizePixel = 0
-	l.Font = Enum.Font.GothamBold
-	l.TextSize = size or 10
-	l.TextColor3 = color or Color3.fromRGB(255, 170, 170)
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.Text = text
-	return l
+local function label(parent, text, x, y, w, h, size, color)
+	return inst("TextLabel", parent, {
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h or 18),
+		BackgroundTransparency = 1, BorderSizePixel = 0, Font = Enum.Font.GothamBold,
+		TextSize = size or 10, TextColor3 = color or Color3.fromRGB(255, 180, 180),
+		TextXAlignment = Enum.TextXAlignment.Left, Text = text,
+	})
+end
+
+local function newPage(name, canvas)
+	local p = inst("ScrollingFrame", panel, {
+		Name = name, Position = UDim2.fromOffset(140, 34), Size = UDim2.fromOffset(458, 392),
+		BackgroundColor3 = Color3.fromRGB(18, 13, 16), BackgroundTransparency = 0.05,
+		BorderSizePixel = 0, CanvasSize = UDim2.fromOffset(458, canvas or 700),
+		ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromRGB(180, 50, 50),
+		Visible = false,
+	})
+	corner(p, 6)
+	pages[name] = p
+	return p
+end
+
+local function addToggle(page, key, text, y, width)
+	local b = textButton(page, text, 8, y, width or 218, 22, function()
+		STATE[key] = not STATE[key]
+		if key == "enabled" and not STATE.enabled then for _, e in pairs(entries) do hideEntry(e) end end
+		if key == "npcs" and not STATE.npcs then for _, e in pairs(npcEntries) do hideEntry(e) end end
+		refreshGUI()
+	end)
+	toggleUI[key] = {button = b, text = text}
+	return b
+end
+
+local function addSlider(page, key, text, y, min, max, step)
+	label(page, text, 8, y + 3, 90)
+	local down = textButton(page, "-", 100, y, 24, 22, function() STATE[key] = cl(STATE[key] - step, min, max); refreshGUI() end)
+	local v = label(page, tostring(STATE[key]), 134, y + 3, 50, 18, 11, Color3.fromRGB(255, 255, 255))
+	local up = textButton(page, "+", 194, y, 24, 22, function() STATE[key] = cl(STATE[key] + step, min, max); refreshGUI() end)
+	sliderUI[key] = {label = v, down = down, up = up}
+	return v
+end
+
+local function addSwatch(page, key, text, y, x)
+	x = x or 8
+	label(page, text, x, y + 3, 86)
+	local b = textButton(page, "", x + 92, y, 46, 22, function()
+		COLOR_INDEX[key] = COLOR_INDEX[key] % #PALETTE + 1
+		refreshColorCache(); cacheColors(); refreshGUI()
+	end)
+	swatchUI[key] = b
+	return b
+end
+
+local function addBind(page, id, text, y)
+	label(page, text, 8, y + 3, 100)
+	local b = textButton(page, BINDS[id], 112, y, 100, 22, function()
+		waitingBind = id
+		b.Text = "PRESS..."
+	end)
+	bindUI[id] = b
+	return b
 end
 
 pcall(function()
-	screen = Instance.new("ScreenGui")
-	screen.Name = "KokuganLiteGui"
-	screen.ResetOnSpawn = false
-	screen.IgnoreGuiInset = true
-	screen.DisplayOrder = 100
-	screen.Enabled = true
+	screen = inst("ScreenGui", nil, {Name = "KokuganLiteGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100, Enabled = true})
 	local parent = lp and lp:FindFirstChild("PlayerGui") or game:GetService("CoreGui")
 	screen.Parent = parent
 
-	local panel = Instance.new("Frame")
-	panel.Name = "KokuganPanel"
-	panel.Parent = screen
-	panel.Position = UDim2.fromOffset(12, 12)
-	panel.Size = UDim2.fromOffset(252, 386)
-	panel.BackgroundColor3 = Color3.fromRGB(14, 10, 12)
-	panel.BackgroundTransparency = 0.03
-	panel.BorderSizePixel = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = panel
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(230, 60, 60)
-	stroke.Thickness = 1
-	stroke.Transparency = 0.1
-	stroke.Parent = panel
+	panel = inst("Frame", screen, {
+		Name = "KokuganPanel", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(610, 440),
+		BackgroundColor3 = Color3.fromRGB(12, 9, 11), BackgroundTransparency = 0.08, BorderSizePixel = 0,
+	})
+	corner(panel, 8)
+	local stroke = inst("UIStroke", panel, {Color = accent(), Thickness = 1, Transparency = 0.15})
 
-	local header = Instance.new("Frame")
-	header.Parent = panel
-	header.Size = UDim2.new(1, 0, 0, 26)
-	header.BackgroundColor3 = Color3.fromRGB(210, 45, 48)
-	header.BorderSizePixel = 0
-	local hcorner = Instance.new("UICorner")
-	hcorner.CornerRadius = UDim.new(0, 8)
-	hcorner.Parent = header
+	header = inst("Frame", panel, {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = accent(), BorderSizePixel = 0})
+	corner(header, 8)
+	label(header, "KOKUGAN  LITE", 12, 5, 220, 20, 15, Color3.fromRGB(255, 255, 255))
+	label(header, "PREMIUM ESP  //  AIMBOT", 250, 8, 240, 16, 10, Color3.fromRGB(255, 235, 235))
+	textButton(header, "x", 574, 6, 24, 18, function() screen.Enabled = false end, Color3.fromRGB(100, 18, 18))
 
-	local title = Instance.new("TextLabel")
-	title.Parent = header
-	title.Position = UDim2.fromOffset(10, 0)
-	title.Size = UDim2.fromOffset(180, 26)
-	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 14
-	title.TextColor3 = Color3.fromRGB(255, 255, 255)
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = "KOKUGAN LITE"
+	local sidebar = inst("Frame", panel, {Position = UDim2.fromOffset(6, 34), Size = UDim2.fromOffset(128, 392), BackgroundColor3 = Color3.fromRGB(20, 14, 17), BackgroundTransparency = 0.05, BorderSizePixel = 0})
+	corner(sidebar, 6)
+	local tabs = {"ESP", "AIMBOT", "KEYBINDS", "THEME", "MISC"}
+	for i, name in tabs do
+		local b = textButton(sidebar, name, 6, 6 + (i - 1) * 32, 116, 26, function()
+			for key, p in pages do p.Visible = key == name end
+		end, Color3.fromRGB(46, 24, 28))
+		b.Name = "Tab" .. name
+	end
 
-	makeButton("close", "x", 226, 4, 18, 18, function() screen.Enabled = false end, Color3.fromRGB(120, 20, 20))
-	makeButton("esp", "", 10, 34, 232, 24, function() state.enabled = not state.enabled; if not state.enabled then for _, e in pairs(entries) do hideEntry(e) end end; refreshGui() end, Color3.fromRGB(92, 26, 30))
-	makeButton("mode", "", 10, 64, 232, 24, function()
-		local index = 1
-		for i = 1, #MODES do if MODES[i] == state.mode then index = i break end end
-		state.mode = MODES[index % #MODES + 1]; refreshGui()
+	local function addToggleX(page, key, text, y, x, w)
+		local b = textButton(page, text, x, y, w or 104, 22, function()
+			STATE[key] = not STATE[key]
+			if key == "enabled" and not STATE.enabled then for _, e in pairs(entries) do hideEntry(e) end end
+			if key == "npcs" and not STATE.npcs then for _, e in pairs(npcEntries) do hideEntry(e) end end
+			refreshGUI()
+		end)
+		toggleUI[key] = {button = b, text = text}
+		return b
+	end
+
+	local esp = newPage("ESP", 760)
+	addToggle(esp, "enabled", "ESP MASTER", 6)
+	addToggleX(esp, "boxes", "Boxes", 34, 8)
+	addToggleX(esp, "filled", "Filled Box", 34, 120)
+	addToggleX(esp, "names", "Names", 60, 8)
+	addToggleX(esp, "distance", "Distance", 60, 120)
+	addToggleX(esp, "health", "Health", 86, 8)
+	addToggleX(esp, "skeleton", "Skeleton", 86, 120)
+	addToggleX(esp, "head", "Head Marker", 112, 8)
+	addToggleX(esp, "offscreen", "Off Screen", 112, 120)
+	addToggleX(esp, "snaplines", "SnapLines", 138, 8)
+	addToggleX(esp, "teamCheck", "Team Check", 138, 120)
+	addToggleX(esp, "teamColors", "Team Colors", 164, 8)
+	addToggleX(esp, "visibleOnly", "Visible Only", 164, 120)
+	addToggleX(esp, "npcs", "NPC ESP", 190, 8)
+	textButton(esp, "MODE", 120, 190, 104, 22, function()
+		local idx = 1
+		for i = 1, #MODES do if MODES[i] == STATE.mode then idx = i break end end
+		STATE.mode = MODES[idx % #MODES + 1]; refreshGUI()
 	end)
-	makeButton("names", "", 10, 96, 112, 22, function() state.names = not state.names refreshGui() end)
-	makeButton("distance", "", 130, 96, 112, 22, function() state.distance = not state.distance refreshGui() end)
-	makeButton("health", "", 10, 124, 112, 22, function() state.health = not state.health refreshGui() end)
-	makeButton("skeleton", "", 130, 124, 112, 22, function() state.skeleton = not state.skeleton refreshGui() end)
-	makeButton("head", "", 10, 152, 232, 22, function() state.head = not state.head refreshGui() end)
+	sliderUI.modeLabel = label(esp, STATE.mode, 232, 193, 90, 18, 10, Color3.fromRGB(255, 255, 255))
+	addSlider(esp, "opacity", "Opacity", 218, 0, 10, 1)
+	addSlider(esp, "thickness", "Thickness", 246, 1, 3, 1)
+	addSlider(esp, "textSize", "Text Size", 274, 9, 16, 1)
+	addSlider(esp, "maxDistance", "Max Dist", 302, 0, 1000, 50)
+	label(esp, "COLORS", 8, 338, 100)
+	local swatchKeys = {"enemy", "team", "fill", "name", "distance", "health", "skeleton", "head", "snapline", "offscreen", "npc"}
+	for i, key in swatchKeys do
+		addSwatch(esp, key, key:upper(), 360 + math.floor((i - 1) / 2) * 28, 8 + ((i - 1) % 2) * 220)
+	end
 
-	makeLabel("ENEMY", 10, 183, 60)
-	enemySwatch = makeButton("enemy", "", 70, 180, 60, 22, function()
-		state.enemyIndex = state.enemyIndex % #PALETTE + 1
-		currentEnemyColor = enemyColor(); refreshGui()
+	local aim = newPage("AIMBOT", 420)
+	addToggle(aim, "aim", "AIMBOT", 6, 218)
+	textButton(aim, "TARGET", 8, 36, 104, 22, function()
+		local idx = 1
+		for i = 1, #AIM_PARTS do if AIM_PARTS[i] == STATE.aimPart then idx = i break end end
+		STATE.aimPart = AIM_PARTS[idx % #AIM_PARTS + 1]; refreshGUI()
 	end)
-	makeLabel("TEAM", 140, 183, 42)
-	teamSwatch = makeButton("team", "", 184, 180, 58, 22, function()
-		state.teamIndex = state.teamIndex % #PALETTE + 1
-		currentTeamColor = teamColor(); refreshGui()
+	sliderUI.aimPartLabel = label(aim, STATE.aimPart, 120, 39, 100, 18, 10, Color3.fromRGB(255, 255, 255))
+	addSlider(aim, "aimFov", "FOV", 68, 10, 120, 5)
+	addSlider(aim, "aimSmooth", "Smooth", 96, 0, 10, 1)
+	label(aim, "Target follows MODE from ESP page.", 8, 132, 300)
+
+	local keys = newPage("KEYBINDS", 420)
+	label(keys, "Click a key, then press any key.", 8, 6, 300)
+	addBind(keys, "menu", "Open / Close Menu", 32)
+	addBind(keys, "esp", "Toggle ESP", 60)
+	addBind(keys, "aim", "Toggle Aimbot", 88)
+	addBind(keys, "skeleton", "Toggle Skeleton", 116)
+	addBind(keys, "filled", "Toggle Filled", 144)
+	addBind(keys, "snaplines", "Toggle SnapLines", 172)
+	addBind(keys, "offscreen", "Toggle Off Screen", 200)
+	addBind(keys, "teamCheck", "Toggle Team Check", 228)
+	addBind(keys, "panic", "Panic (all off)", 256)
+
+	local theme = newPage("THEME", 420)
+	label(theme, "ACCENT", 8, 8, 100)
+	local accentBtn = textButton(theme, "", 110, 6, 60, 22, function()
+		STATE.accent = STATE.accent % #PALETTE + 1; refreshGUI()
 	end)
+	sliderUI.accentSwatch = accentBtn
+	addSlider(theme, "guiOpacity", "GUI Opacity", 40, 1, 10, 1)
 
-	makeLabel("OPACITY", 10, 211, 70)
-	valueOpacity = makeLabel("5", 122, 211, 40, 11, Color3.fromRGB(255, 255, 255))
-	makeButton("opdown", "-", 86, 208, 26, 22, function() state.opacity = math.clamp(state.opacity - 1, 0, 10) refreshGui() end)
-	makeButton("opup", "+", 164, 208, 26, 22, function() state.opacity = math.clamp(state.opacity + 1, 0, 10) refreshGui() end)
+	local misc = newPage("MISC", 420)
+	textButton(misc, "RESET ALL", 8, 8, 218, 26, function()
+		STATE.enabled, STATE.boxes, STATE.filled, STATE.names = true, true, false, true
+		STATE.distance, STATE.health, STATE.skeleton, STATE.head = true, true, true, true
+		STATE.offscreen, STATE.snaplines, STATE.teamCheck = false, false, true
+		STATE.teamColors, STATE.visibleOnly, STATE.npcs = true, false, false
+		STATE.mode, STATE.maxDistance, STATE.opacity = "Both", 0, 5
+		STATE.thickness, STATE.textSize, STATE.aim, STATE.aimPart = 1, 12, false, "Head"
+		STATE.aimFov, STATE.aimSmooth, STATE.accent, STATE.guiOpacity = 35, 0, 1, 3
+		for k in pairs(COLOR_INDEX) do COLOR_INDEX[k] = 1 end
+		refreshColorCache(); cacheColors()
+		for _, e in pairs(entries) do destroyEntry(e) end; clear(entries)
+		for _, e in pairs(npcEntries) do destroyEntry(e) end; clear(npcEntries)
+		refreshGUI()
+	end, Color3.fromRGB(90, 24, 28))
+	textButton(misc, "PANIC", 8, 42, 218, 26, function()
+		STATE.enabled = false; STATE.aim = false
+		for _, e in pairs(entries) do hideEntry(e) end
+		for _, e in pairs(npcEntries) do hideEntry(e) end
+		refreshGUI()
+	end, Color3.fromRGB(120, 20, 20))
+	label(misc, "All settings are live. No config files.", 8, 84, 300)
 
-	makeLabel("THICK", 10, 239, 70)
-	valueThick = makeLabel("1", 122, 239, 40, 11, Color3.fromRGB(255, 255, 255))
-	makeButton("thdown", "-", 86, 236, 26, 22, function() state.boxThickness = math.clamp(state.boxThickness - 1, 1, 3) refreshGui() end)
-	makeButton("thup", "+", 164, 236, 26, 22, function() state.boxThickness = math.clamp(state.boxThickness + 1, 1, 3) refreshGui() end)
-
-	makeLabel("TEXT", 10, 267, 70)
-	valueText = makeLabel("12", 122, 267, 40, 11, Color3.fromRGB(255, 255, 255))
-	makeButton("txdown", "-", 86, 264, 26, 22, function() state.textSize = math.clamp(state.textSize - 1, 9, 16) refreshGui() end)
-	makeButton("txup", "+", 164, 264, 26, 22, function() state.textSize = math.clamp(state.textSize + 1, 9, 16) refreshGui() end)
-
-	makeButton("aim", "", 10, 294, 232, 24, function() state.aimEnabled = not state.aimEnabled refreshGui() end, Color3.fromRGB(72, 22, 26))
-	makeLabel("FOV", 10, 326, 60)
-	valueFov = makeLabel("35", 122, 326, 40, 11, Color3.fromRGB(255, 255, 255))
-	makeButton("fovdown", "-", 86, 323, 26, 22, function() state.aimFov = math.clamp(state.aimFov - 5, 10, 120) refreshGui() end)
-	makeButton("fovup", "+", 164, 323, 26, 22, function() state.aimFov = math.clamp(state.aimFov + 5, 10, 120) refreshGui() end)
-
-	makeButton("reset", "RESET", 10, 355, 70, 20, function()
-		state.enabled, state.mode, state.names, state.distance = true, "Both", true, true
-		state.health, state.skeleton, state.head = true, true, true
-		state.opacity, state.boxThickness, state.textSize = 5, 1, 12
-		state.enemyIndex, state.teamIndex = 1, 4
-		state.aimEnabled, state.aimFov = false, 35
-		currentEnemyColor, currentTeamColor = enemyColor(), teamColor()
-		for _, e in pairs(entries) do destroyEntry(e) end
-		clearTable(entries)
-		refreshGui()
-	end, Color3.fromRGB(64, 24, 28))
-	makeLabel("Shift GUI   RCtrl ESP   RAlt AIM", 88, 356, 154, 9)
+	pages.ESP.Visible = true
 end)
 
-refreshGui = function()
-	if not buttons.esp then return end
-	buttons.esp.Text = state.enabled and "ESP  ON" or "ESP  OFF"
-	buttons.esp.BackgroundColor3 = state.enabled and Color3.fromRGB(92, 26, 30) or Color3.fromRGB(40, 20, 22)
-	buttons.mode.Text = "MODE   " .. state.mode
-	buttons.names.Text = "Names   " .. (state.names and "ON" or "OFF")
-	buttons.distance.Text = "Distance   " .. (state.distance and "ON" or "OFF")
-	buttons.health.Text = "Health   " .. (state.health and "ON" or "OFF")
-	buttons.skeleton.Text = "Skeleton   " .. (state.skeleton and "ON" or "OFF")
-	buttons.head.Text = "Head   " .. (state.head and "ON" or "OFF")
-	buttons.aim.Text = "AIMBOT   " .. (state.aimEnabled and "ON" or "OFF")
-	buttons.aim.BackgroundColor3 = state.aimEnabled and Color3.fromRGB(130, 30, 34) or Color3.fromRGB(72, 22, 26)
-	if enemySwatch then enemySwatch.BackgroundColor3 = currentEnemyColor end
-	if teamSwatch then teamSwatch.BackgroundColor3 = currentTeamColor end
-	if valueOpacity then valueOpacity.Text = tostring(state.opacity) end
-	if valueThick then valueThick.Text = tostring(state.boxThickness) end
-	if valueText then valueText.Text = tostring(state.textSize) end
-	if valueFov then valueFov.Text = tostring(state.aimFov) end
+refreshGUI = function()
+	if not panel then return end
+	for key, item in pairs(toggleUI) do
+		item.button.Text = item.text .. "   " .. (STATE[key] and "ON" or "OFF")
+		item.button.BackgroundColor3 = STATE[key] and Color3.fromRGB(88, 26, 30) or Color3.fromRGB(42, 24, 28)
+	end
+	for key, item in pairs(sliderUI) do
+		if item.label then item.label.Text = tostring(STATE[key] or "") end
+	end
+	if sliderUI.modeLabel then sliderUI.modeLabel.Text = STATE.mode end
+	if sliderUI.aimPartLabel then sliderUI.aimPartLabel.Text = STATE.aimPart end
+	for key, b in pairs(swatchUI) do b.BackgroundColor3 = colorFor(key) end
+	for id, b in pairs(bindUI) do if waitingBind ~= id then b.Text = BINDS[id] end end
+	if sliderUI.accentSwatch then sliderUI.accentSwatch.BackgroundColor3 = accent() end
+	if header then header.BackgroundColor3 = accent() end
+	if panel then panel.BackgroundTransparency = cl(1 - STATE.guiOpacity / 12, 0.05, 0.85) end
 end
-refreshGui()
+refreshGUI()
+
+local BIND_ACTION = {
+	esp = function() STATE.enabled = not STATE.enabled; if not STATE.enabled then for _, e in pairs(entries) do hideEntry(e) end end; refreshGUI() end,
+	aim = function() STATE.aim = not STATE.aim; refreshGUI() end,
+	skeleton = function() STATE.skeleton = not STATE.skeleton; refreshGUI() end,
+	filled = function() STATE.filled = not STATE.filled; refreshGUI() end,
+	snaplines = function() STATE.snaplines = not STATE.snaplines; refreshGUI() end,
+	offscreen = function() STATE.offscreen = not STATE.offscreen; refreshGUI() end,
+	teamCheck = function() STATE.teamCheck = not STATE.teamCheck; refreshGUI() end,
+	panic = function()
+		STATE.enabled, STATE.aim = false, false
+		for _, e in pairs(entries) do hideEntry(e) end
+		for _, e in pairs(npcEntries) do hideEntry(e) end
+		refreshGUI()
+	end,
+}
 
 local inputConn
-local lastShift, lastRCtrl, lastRAlt = 0, 0, 0
 inputConn = UIS.InputBegan:Connect(function(input, chatting)
 	if chatting then return end
-	local now = tick()
-	if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.LeftShift then
-		if now - lastShift > 0.25 then
-			lastShift = now
-			if screen then screen.Enabled = not screen.Enabled end
-		end
+	if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+	local keyName = input.KeyCode.Name
+	if waitingBind then
+		BINDS[waitingBind] = keyName
+		waitingBind = nil
+		refreshGUI()
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.RightControl then
-		if now - lastRCtrl > 0.25 then
-			lastRCtrl = now
-			state.enabled = not state.enabled
-			if not state.enabled then for _, e in pairs(entries) do hideEntry(e) end end
-			refreshGui()
-		end
+	if keyName == BINDS.menu then
+		if screen then screen.Enabled = not screen.Enabled end
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.RightAlt then
-		if now - lastRAlt > 0.25 then
-			lastRAlt = now
-			state.aimEnabled = not state.aimEnabled
-			refreshGui()
-		end
+	for id, bind in pairs(BINDS) do
+		if id ~= "menu" and keyName == bind and BIND_ACTION[id] then BIND_ACTION[id]() end
 	end
 end)
 
--- Real-time ESP and aimbot, every rendered frame.
 local renderConn
 renderConn = RunService.RenderStepped:Connect(function()
 	local ok, err = pcall(function()
 		update()
-		if state.aimEnabled then applyAim() end
+		applyAim()
 	end)
 	if not ok then
 		warn("Kokugan Lite stopped: " .. tostring(err))
 		pcall(function() renderConn:Disconnect() end)
 		for _, e in pairs(entries) do destroyEntry(e) end
-		clearTable(entries)
+		for _, e in pairs(npcEntries) do destroyEntry(e) end
 	end
 end)
 
@@ -536,7 +602,7 @@ G._KokuganLite.stop = function()
 	pcall(function() renderConn:Disconnect() end)
 	pcall(function() inputConn:Disconnect() end)
 	for _, e in pairs(entries) do destroyEntry(e) end
-	clearTable(entries)
+	for _, e in pairs(npcEntries) do destroyEntry(e) end
 	if screen then pcall(function() screen:Destroy() end) end
 	G._KokuganLite = nil
 end
