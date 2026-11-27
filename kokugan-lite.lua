@@ -1,5 +1,6 @@
--- Kokugan Lite - full-body ESP + rotating blue hexagram crosshair + cursor aimbot.
--- No menu. No config. No HTTP. Everyone visible by default.
+-- Kokugan Lite - 67 LARP CLIENT
+-- Full-body ESP + rotating blue hexagram crosshair + cursor aimbot.
+-- F1: ESP ON/OFF | F2: AIMBOT ON/OFF | F3: TEAM / ENEMIES / BOTH
 local G = type(getgenv) == "function" and getgenv() or _G
 local old = G._KokuganLite
 if type(old) == "table" and type(old.stop) == "function" then pcall(old.stop) end
@@ -8,24 +9,20 @@ G._KokuganLite = {stop = function() end}
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
 local lp = Players.LocalPlayer
 
 local TEAM_COLOR = Color3.fromRGB(40, 255, 110)
 local ENEMY_COLOR = Color3.fromRGB(255, 45, 45)
 local CROSS_COLOR = Color3.fromRGB(90, 200, 255)
+local IMAGE_URL = "https://raw.githubusercontent.com/kazkenn/kokugan/aea8a215c72311e5fb0ec582e50a2cd79babae81/67-larp-client.jpg"
 local AIM_FOV = 35
 local AIM_PART = "Head"
 
-if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
-	pcall(function()
-		game:GetService("StarterGui"):SetCore("SendNotification", {
-			Title = "Kokugan", Text = "Drawing API unavailable", Duration = 5,
-		})
-	end)
-	return
-end
+local MODES = {"Enemies", "Team", "Both"}
+local MODE_LABEL = {Enemies = "ENEMIES ONLY", Team = "TEAM ONLY", Both = "BOTH"}
+local STATE = {esp = true, aim = true, mode = "Both"}
 
--- Safe Drawing setter: an unsupported property never kills the render loop.
 local function set(o, prop, value)
 	if not o then return end
 	pcall(function() o[prop] = value end)
@@ -46,6 +43,33 @@ local function setText(o, s)
 	pcall(function() if o.Text ~= s then o.Text = s end end)
 end
 local function clearTable(t) for k in pairs(t) do t[k] = nil end end
+
+local function later(fn, seconds)
+	local ok = pcall(function() task.delay(seconds, fn) end)
+	if not ok then
+		pcall(function() spawn(function() wait(seconds); fn() end) end)
+	end
+end
+
+local function notify(message, duration, withIcon)
+	local config = {
+		Title = "67 LARP CLIENT",
+		Text = message,
+		Duration = duration or 3,
+	}
+	if withIcon then config.Icon = IMAGE_URL end
+	local ok = pcall(function() StarterGui:SetCore("SendNotification", config) end)
+	if not ok then
+		later(function()
+			pcall(function() StarterGui:SetCore("SendNotification", config) end)
+		end, 0.5)
+	end
+end
+
+if type(Drawing) ~= "table" or type(Drawing.new) ~= "function" then
+	notify("DRAWING API UNAVAILABLE", 5, true)
+	return
+end
 
 local entries = {}
 local KEYS = {"box", "fill", "name", "dist", "back", "bar", "head", "off"}
@@ -129,6 +153,13 @@ local function bounds(cam, root, head)
 	return c, c.X - half, minY, c.X + half, maxY
 end
 
+local function shouldShow(player, myTeam)
+	local same = myTeam ~= nil and player.Team == myTeam
+	if STATE.mode == "Enemies" then return not same end
+	if STATE.mode == "Team" then return same end
+	return true
+end
+
 local R15 = {
 	{"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
 	{"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
@@ -206,6 +237,7 @@ local function paintSkeleton(e, char, humanoid, cam, col)
 end
 
 local function updateEsp()
+	if not STATE.esp then return end
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local vp = cam.ViewportSize
@@ -221,78 +253,83 @@ local function updateEsp()
 			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 			if char and humanoid and humanoid.Health > 0 then
 				alive[p] = true
-				local root = rootOf(char, humanoid)
-				local head = char:FindFirstChild("Head")
-				if root then
-					local e = getEntry(entries, p)
-					local center, minX, minY, maxX, maxY = bounds(cam, root, head)
-					if not center then
-						hideEntry(e)
-					else
-						local col = (myTeam and p.Team and p.Team == myTeam) and TEAM_COLOR or ENEMY_COLOR
-						local dist = myRoot and (myRoot.Position - root.Position).Magnitude or 0
-						local w = math.max(2, maxX - minX)
-						local h = math.max(2, maxY - minY)
-						local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-
-						if center.X < 0 or center.X > vp.X or center.Y < 0 or center.Y > vp.Y then
+				if shouldShow(p, myTeam) then
+					local root = rootOf(char, humanoid)
+					local head = char:FindFirstChild("Head")
+					if root then
+						local e = getEntry(entries, p)
+						local center, minX, minY, maxX, maxY = bounds(cam, root, head)
+						if not center then
 							hideEntry(e)
-							set(e.off, "Visible", true)
-							set(e.off, "Position", Vector2.new(math.clamp(center.X, 10, vp.X - 10), math.clamp(center.Y, 30, vp.Y - 10)))
-							set(e.off, "Color", col)
-							set(e.off, "Transparency", 0)
 						else
-							set(e.box, "Visible", true)
-							set(e.box, "Position", Vector2.new(minX, minY))
-							set(e.box, "Size", Vector2.new(w, h))
-							set(e.box, "Color", col)
-							set(e.box, "Transparency", 0)
+							local col = (myTeam and p.Team and p.Team == myTeam) and TEAM_COLOR or ENEMY_COLOR
+							local dist = myRoot and (myRoot.Position - root.Position).Magnitude or 0
+							local w = math.max(2, maxX - minX)
+							local h = math.max(2, maxY - minY)
+							local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
 
-							hide(e.fill)
+							if center.X < 0 or center.X > vp.X or center.Y < 0 or center.Y > vp.Y then
+								hideEntry(e)
+								set(e.off, "Visible", true)
+								set(e.off, "Position", Vector2.new(math.clamp(center.X, 10, vp.X - 10), math.clamp(center.Y, 30, vp.Y - 10)))
+								set(e.off, "Color", col)
+								set(e.off, "Transparency", 0)
+							else
+								set(e.box, "Visible", true)
+								set(e.box, "Position", Vector2.new(minX, minY))
+								set(e.box, "Size", Vector2.new(w, h))
+								set(e.box, "Color", col)
+								set(e.box, "Transparency", 0)
 
-							set(e.name, "Visible", true)
-							set(e.name, "Position", Vector2.new(minX, math.max(0, minY - 15)))
-							set(e.name, "Color", col)
-							set(e.name, "Transparency", 0)
-							setText(e.name, p.DisplayName ~= "" and p.DisplayName or p.Name)
+								hide(e.fill)
 
-							set(e.dist, "Visible", true)
-							set(e.dist, "Position", Vector2.new(maxX - 52, math.max(0, minY - 15)))
-							set(e.dist, "Color", col)
-							set(e.dist, "Transparency", 0)
-							setText(e.dist, math.floor(dist + 0.5) .. "m")
+								set(e.name, "Visible", true)
+								set(e.name, "Position", Vector2.new(minX, math.max(0, minY - 15)))
+								set(e.name, "Color", col)
+								set(e.name, "Transparency", 0)
+								setText(e.name, p.DisplayName ~= "" and p.DisplayName or p.Name)
 
-							set(e.back, "Visible", true)
-							set(e.back, "Position", Vector2.new(minX, math.max(0, minY - 3)))
-							set(e.back, "Size", Vector2.new(w, 2))
-							set(e.back, "Transparency", 0)
+								set(e.dist, "Visible", true)
+								set(e.dist, "Position", Vector2.new(maxX - 52, math.max(0, minY - 15)))
+								set(e.dist, "Color", col)
+								set(e.dist, "Transparency", 0)
+								setText(e.dist, math.floor(dist + 0.5) .. "m")
 
-							set(e.bar, "Visible", true)
-							set(e.bar, "Position", Vector2.new(minX, math.max(0, minY - 3)))
-							set(e.bar, "Size", Vector2.new(math.max(1, w * hp), 2))
-							set(e.bar, "Color", col)
-							set(e.bar, "Transparency", 0)
+								set(e.back, "Visible", true)
+								set(e.back, "Position", Vector2.new(minX, math.max(0, minY - 3)))
+								set(e.back, "Size", Vector2.new(w, 2))
+								set(e.back, "Transparency", 0)
 
-							if head then
-								local hp2 = project(cam, head.Position)
-								if hp2 and hp2.Z > 0 then
-									set(e.head, "Visible", true)
-									set(e.head, "Position", Vector2.new(hp2.X, hp2.Y))
-									set(e.head, "Color", col)
-									set(e.head, "Transparency", 0)
-									set(e.head, "Radius", 5)
-									set(e.head, "Filled", false)
-									set(e.head, "Thickness", 2)
+								set(e.bar, "Visible", true)
+								set(e.bar, "Position", Vector2.new(minX, math.max(0, minY - 3)))
+								set(e.bar, "Size", Vector2.new(math.max(1, w * hp), 2))
+								set(e.bar, "Color", col)
+								set(e.bar, "Transparency", 0)
+
+								if head then
+									local hp2 = project(cam, head.Position)
+									if hp2 and hp2.Z > 0 then
+										set(e.head, "Visible", true)
+										set(e.head, "Position", Vector2.new(hp2.X, hp2.Y))
+										set(e.head, "Color", col)
+										set(e.head, "Transparency", 0)
+										set(e.head, "Radius", 5)
+										set(e.head, "Filled", false)
+										set(e.head, "Thickness", 2)
+									else
+										hide(e.head)
+									end
 								else
 									hide(e.head)
 								end
-							else
-								hide(e.head)
-							end
 
-							paintSkeleton(e, char, humanoid, cam, col)
+								paintSkeleton(e, char, humanoid, cam, col)
+							end
 						end
 					end
+				else
+					local e = entries[p]
+					if e then hideEntry(e) end
 				end
 			end
 		end
@@ -306,7 +343,7 @@ local function updateEsp()
 	end
 end
 
--- Rotating blue hexagram crosshair, always at screen center.
+-- Rotating blue hexagram crosshair, always visible at screen center.
 local crossLines = {}
 for i = 1, 6 do
 	local l = newDraw("Line")
@@ -356,15 +393,8 @@ end
 
 -- Hold middle mouse button to aim. Target is chosen around the cursor, not screen center.
 local aiming = false
-local inputConn = UIS.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton3 then aiming = true end
-end)
-local inputEndConn = UIS.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton3 then aiming = false end
-end)
-
 local function applyAim()
-	if not aiming then return end
+	if not STATE.aim or not aiming then return end
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 
@@ -372,10 +402,11 @@ local function applyAim()
 	local okRay, ray = pcall(function() return cam:ViewportPointToRay(mouse) end)
 	local look = (okRay and ray) and ray.Direction or cam.CFrame.LookVector
 	local origin = cam.CFrame.Position
+	local myTeam = lp and lp.Team or nil
 	local best, bestAngle = nil, AIM_FOV
 
 	for _, p in Players:GetPlayers() do
-		if p ~= lp then
+		if p ~= lp and shouldShow(p, myTeam) then
 			local char = p.Character
 			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 			if char and humanoid and humanoid.Health > 0 then
@@ -400,10 +431,52 @@ local function applyAim()
 	end
 end
 
-pcall(function()
-	game:GetService("StarterGui"):SetCore("SendNotification", {
-		Title = "Kokugan", Text = "ESP + crosshair loaded", Duration = 3,
-	})
+-- Temporary proof-of-load text, then the requested notification with image.
+local camNow = workspace.CurrentCamera
+local vpNow = camNow and camNow.ViewportSize or Vector2.new(1920, 1080)
+local bootText = newDraw("Text")
+set(bootText, "Text", "67 LARP CLIENT")
+set(bootText, "Size", 22)
+set(bootText, "Color", CROSS_COLOR)
+set(bootText, "Transparency", 0)
+set(bootText, "Center", true)
+set(bootText, "Position", Vector2.new(vpNow.X / 2, 70))
+set(bootText, "ZIndex", 60)
+set(bootText, "Visible", true)
+later(function() remove(bootText) end, 3)
+notify("67 LARP CLIENT // ESP + AIMBOT", 5, true)
+
+-- F1 / F2 / F3 + hold middle mouse.
+local inputConn = UIS.InputBegan:Connect(function(input, chatting)
+	if chatting then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton3 then
+		aiming = true
+		return
+	end
+	if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+
+	local key = input.KeyCode
+	if key == Enum.KeyCode.F1 then
+		STATE.esp = not STATE.esp
+		if not STATE.esp then
+			for _, e in entries do hideEntry(e) end
+		end
+		notify("ESP " .. (STATE.esp and "ON" or "OFF"), 2)
+	elseif key == Enum.KeyCode.F2 then
+		STATE.aim = not STATE.aim
+		if not STATE.aim then aiming = false end
+		notify("AIMBOT " .. (STATE.aim and "ON (HOLD MMB)" or "OFF"), 2)
+	elseif key == Enum.KeyCode.F3 then
+		local index = 1
+		for i = 1, #MODES do
+			if MODES[i] == STATE.mode then index = i break end
+		end
+		STATE.mode = MODES[index % #MODES + 1]
+		notify("ESP: " .. MODE_LABEL[STATE.mode], 2)
+	end
+end)
+local inputEndConn = UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton3 then aiming = false end
 end)
 
 -- Separate loops: an ESP error can never hide the crosshair.
@@ -437,6 +510,7 @@ G._KokuganLite.stop = function()
 	for _, e in entries do destroyEntry(e) end
 	for _, l in crossLines do remove(l) end
 	remove(crossDot)
+	remove(bootText)
 	clearTable(entries)
 	G._KokuganLite = nil
 end
