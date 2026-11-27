@@ -19,8 +19,8 @@ local IMAGE_URL = "https://raw.githubusercontent.com/kazkenn/kokugan/aea8a215c72
 local AIM_FOV = 35
 local AIM_PART = "Head"
 local MAX_DISTANCE = 300
-local CROSS_RADIUS = 32
-local CROSS_THICKNESS = 5
+local CROSS_RADIUS = 20
+local CROSS_THICKNESS = 3
 
 local MODES = {"Enemies", "Team", "Both"}
 local MODE_LABEL = {Enemies = "ENEMIES ONLY", Team = "TEAM ONLY", Both = "BOTH"}
@@ -32,7 +32,11 @@ local function set(o, prop, value)
 end
 local function newDraw(kind)
 	local ok, obj = pcall(function() return Drawing.new(kind) end)
-	if ok then return obj end
+	if ok and obj then
+		-- 0.5 is visible under both transparency conventions (true alpha and inverted alpha).
+		pcall(function() obj.Transparency = 0.5 end)
+		return obj
+	end
 	return nil
 end
 local function hide(o) set(o, "Visible", false) end
