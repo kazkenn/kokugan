@@ -139,49 +139,66 @@ local function cacheParts(e, char, humanoid)
 	return c
 end
 
-local function namedSkeleton(c)
+-- Name-independent skeleton: find head, torso, then left/right limb chains by position.
+local function buildSkeleton(c)
 	local seg = {}
 	local function add(a, b)
-		if a and b and (a - b).Magnitude > 0.15 then seg[#seg + 1] = {a, b} end
-	end
-	local function P(n) local p = c[n]; return p and p.Position or nil end
-	local function ends(p) return p and {top(p), bot(p)} or {nil, nil} end
-	if c.r15 then
-		add(P("Head"), P("UpperTorso") or P("Torso"))
-		add(P("UpperTorso"), P("LowerTorso"))
-		add(P("UpperTorso"), P("LeftUpperArm")); add(P("LeftUpperArm"), P("LeftLowerArm")); add(P("LeftLowerArm"), P("LeftHand"))
-		add(P("UpperTorso"), P("RightUpperArm")); add(P("RightUpperArm"), P("RightLowerArm")); add(P("RightLowerArm"), P("RightHand"))
-		add(P("LowerTorso"), P("LeftUpperLeg")); add(P("LeftUpperLeg"), P("LeftLowerLeg")); add(P("LeftLowerLeg"), P("LeftFoot"))
-		add(P("LowerTorso"), P("RightUpperLeg")); add(P("RightUpperLeg"), P("RightLowerLeg")); add(P("RightLowerLeg"), P("RightFoot"))
-	else
-		add(P("Head"), P("Torso") or P("UpperTorso"))
-		local t = c.Torso or c.UpperTorso
-		local tPos = t and t.Position or nil
-		local la, ra = ends(c.LeftArm), ends(c.RightArm)
-		local ll, rl = ends(c.LeftLeg), ends(c.RightLeg)
-		add(tPos, P("LeftArm")); add(la[1], la[2])
-		add(tPos, P("RightArm")); add(ra[1], ra[2])
-		add(tPos, P("LeftLeg")); add(ll[1], ll[2])
-		add(tPos, P("RightLeg")); add(rl[1], rl[2])
-	end
-	return seg
-end
-
-local function genericSkeleton(c)
-	local sorted = {}
-	for i = 1, #c.parts do
-		if c.parts[i] ~= c.root then sorted[#sorted + 1] = c.parts[i] end
-	end
-	table.sort(sorted, function(a, b) return a.Position.Y > b.Position.Y end)
-	local seg = {}
-	for i = 2, #sorted do
-		local best, bestD = nil, math.huge
-		for j = 1, i - 1 do
-			local d = (sorted[i].Position - sorted[j].Position).Magnitude
-			if d < bestD then bestD, best = d, sorted[j] end
+		if a and b and (a - b).Magnitude > 0.15 and #seg < MAX_BONES then
+			seg[#seg + 1] = {a, b}
 		end
-		if best and bestD > 0.15 and bestD < 5 and #seg < MAX_BONES then
-			seg[#seg + 1] = {sorted[i].Position, best.Position}
+	end
+	local byY = function(a, b) return a.Position.Y > b.Position.Y end
+	local head = c.head
+	local body = {}
+	for _, p in c.parts do
+		if p ~= c.root then body[#body + 1] = p end
+	end
+
+	local torso, bestVol = nil, 0
+	for _, p in body do
+		if p ~= head and head and p.Position.Y < head.Position.Y then
+			local s = p.Size
+			local v = s.X * s.Y * s.Z
+			if v > bestVol then torso, bestVol = p, v end
+		end
+	end
+	if not torso and #body > 1 then
+		table.sort(body, byY)
+		torso, head = body[1], body[2]
+	end
+	if not torso then return seg end
+
+	add(head and head.Position, torso.Position)
+	local left, right = {}, {}
+	for _, p in body do
+		if p ~= head and p ~= torso then
+			local dx = p.Position.X - torso.Position.X
+			if dx < -0.2 then left[#left + 1] = p elseif dx > 0.2 then right[#right + 1] = p end
+		end
+	end
+	table.sort(left, byY); table.sort(right, byY)
+
+	for _, group in {left, right} do
+		local arms, legs = {}, {}
+		for _, p in group do
+			if p.Position.Y >= torso.Position.Y - 0.15 then arms[#arms + 1] = p else legs[#legs + 1] = p end
+		end
+		table.sort(arms, byY); table.sort(legs, byY)
+		local prev = torso.Position
+		for _, p in arms do add(prev, p.Position); prev = p.Position end
+		prev = torso.Position
+		for _, p in legs do add(prev, p.Position); prev = p.Position end
+	end
+
+	if #seg < 4 then
+		table.sort(body, byY)
+		for i = 2, #body do
+			local best, bestD = nil, math.huge
+			for j = 1, i - 1 do
+				local d = (body[i].Position - body[j].Position).Magnitude
+				if d < bestD then bestD, best = d, body[j] end
+			end
+			if best and bestD > 0.15 and bestD < 3 then add(body[i].Position, best.Position) end
 		end
 	end
 	return seg
@@ -218,8 +235,7 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 
 	set(e.box, "Visible", true); set(e.box, "Position", Vector2.new(minX, minY)); set(e.box, "Size", Vector2.new(w, h)); set(e.box, "Color", col)
 
-	local seg = namedSkeleton(c)
-	if #seg < 6 then seg = genericSkeleton(c) end
+	local seg = buildSkeleton(c)
 	for i = 1, math.min(#seg, MAX_BONES) do
 		local l = e.bones[i]
 		local a = project(cam, seg[i][1]); local b = project(cam, seg[i][2])
@@ -242,7 +258,7 @@ local function paintEsp(e, cam, player, humanoid, c, col, dist, vp)
 
 	local barY = math.min(vp.Y - 7, maxY + 4)
 	local hp = humanoid.MaxHealth > 0 and math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1) or 0
-	set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - 1, barY - 1)); set(e.hpBack, "Size", Vector2.new(w + 2, 6))
+	set(e.hpBack, "Visible", true); set(e.hpBack, "Position", Vector2.new(minX - 2, barY - 2)); set(e.hpBack, "Size", Vector2.new(w + 4, 8))
 	set(e.hpFill, "Visible", true); set(e.hpFill, "Position", Vector2.new(minX, barY)); set(e.hpFill, "Size", Vector2.new(math.max(2, w * hp), 4)); set(e.hpFill, "Color", col)
 
 	local name = player and (player.DisplayName ~= "" and player.DisplayName or player.Name) or "?"
