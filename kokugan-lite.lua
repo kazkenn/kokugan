@@ -23,7 +23,11 @@ local STATE = {
 	mode = "Both", maxDistance = 0, opacity = 5, thickness = 1, textSize = 12,
 	aim = false, aimPart = "Head", aimFov = 35, aimSmooth = 0,
 	accent = 1, guiOpacity = 3,
+	menuPreset = "Center", menuW = 610, menuH = 440, corner = 8,
+	headerH = 30, titleSize = 15, stroke = 1, sidebarW = 128,
+	fontSize = 10, showSubtitle = true, bgTint = 1,
 }
+local MENU_PRESETS = {"Center", "Top Left", "Top Right", "Bottom Left", "Bottom Right"}
 
 local COLORS = {
 	enemy = {230, 60, 60}, team = {80, 220, 255}, fill = {230, 60, 60},
@@ -308,7 +312,9 @@ local function applyAim()
 end
 
 -- ---------- GUI ----------
-local screen, panel, header
+local screen, panel, header, handleGui
+local panelCorner, panelStroke, headerCorner, sidebar, sidebarCorner
+local titleLabel, subtitleLabel
 local pages = {}
 local toggleUI, sliderUI, swatchUI, bindUI = {}, {}, {}, {}
 local waitingBind = nil
@@ -407,20 +413,21 @@ pcall(function()
 	screen.Parent = parent
 
 	panel = inst("Frame", screen, {
-		Name = "KokuganPanel", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(610, 440),
+		Name = "KokuganPanel", AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(STATE.menuW, STATE.menuH),
 		BackgroundColor3 = Color3.fromRGB(12, 9, 11), BackgroundTransparency = 0.08, BorderSizePixel = 0,
 	})
-	corner(panel, 8)
-	local stroke = inst("UIStroke", panel, {Color = accent(), Thickness = 1, Transparency = 0.15})
+	panelCorner = corner(panel, STATE.corner)
+	panelStroke = inst("UIStroke", panel, {Color = accent(), Thickness = STATE.stroke, Transparency = 0.15})
 
-	header = inst("Frame", panel, {Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = accent(), BorderSizePixel = 0})
-	corner(header, 8)
-	label(header, "KOKUGAN  LITE", 12, 5, 220, 20, 15, Color3.fromRGB(255, 255, 255))
-	label(header, "PREMIUM ESP  //  AIMBOT", 250, 8, 240, 16, 10, Color3.fromRGB(255, 235, 235))
-	textButton(header, "x", 574, 6, 24, 18, function() screen.Enabled = false end, Color3.fromRGB(100, 18, 18))
+	header = inst("Frame", panel, {Size = UDim2.new(1, 0, 0, STATE.headerH), BackgroundColor3 = accent(), BorderSizePixel = 0})
+	headerCorner = corner(header, STATE.corner)
+	titleLabel = label(header, "KOKUGAN  LITE", 12, 5, 220, 20, STATE.titleSize, Color3.fromRGB(255, 255, 255))
+	subtitleLabel = label(header, "PREMIUM ESP  //  AIMBOT", 250, 8, 240, 16, 10, Color3.fromRGB(255, 235, 235))
+	textButton(header, "x", STATE.menuW - 36, 6, 24, 18, function() screen.Enabled = false end, Color3.fromRGB(100, 18, 18))
 
-	local sidebar = inst("Frame", panel, {Position = UDim2.fromOffset(6, 34), Size = UDim2.fromOffset(128, 392), BackgroundColor3 = Color3.fromRGB(20, 14, 17), BackgroundTransparency = 0.05, BorderSizePixel = 0})
-	corner(sidebar, 6)
+	sidebar = inst("Frame", panel, {Position = UDim2.fromOffset(6, STATE.headerH + 4), Size = UDim2.fromOffset(STATE.sidebarW, STATE.menuH - STATE.headerH - 10), BackgroundColor3 = Color3.fromRGB(20, 14, 17), BackgroundTransparency = 0.05, BorderSizePixel = 0})
+	sidebarCorner = corner(sidebar, 6)
 	local tabs = {"ESP", "AIMBOT", "KEYBINDS", "THEME", "MISC"}
 	for i, name in tabs do
 		local b = textButton(sidebar, name, 6, 6 + (i - 1) * 32, 116, 26, function()
@@ -495,13 +502,31 @@ pcall(function()
 	addBind(keys, "teamCheck", "Toggle Team Check", 228)
 	addBind(keys, "panic", "Panic (all off)", 256)
 
-	local theme = newPage("THEME", 420)
+	local theme = newPage("THEME", 700)
 	label(theme, "ACCENT", 8, 8, 100)
 	local accentBtn = textButton(theme, "", 110, 6, 60, 22, function()
 		STATE.accent = STATE.accent % #PALETTE + 1; refreshGUI()
 	end)
 	sliderUI.accentSwatch = accentBtn
-	addSlider(theme, "guiOpacity", "GUI Opacity", 40, 1, 10, 1)
+	textButton(theme, "POSITION", 8, 36, 218, 22, function()
+		local idx = 1
+		for i = 1, #MENU_PRESETS do if MENU_PRESETS[i] == STATE.menuPreset then idx = i break end end
+		STATE.menuPreset = MENU_PRESETS[idx % #MENU_PRESETS + 1]; refreshGUI()
+	end)
+	sliderUI.menuPresetLabel = label(theme, STATE.menuPreset, 234, 39, 120, 18, 10, Color3.fromRGB(255, 255, 255))
+	addSlider(theme, "menuW", "Width", 64, 500, 760, 10)
+	addSlider(theme, "menuH", "Height", 92, 360, 560, 10)
+	addSlider(theme, "guiOpacity", "GUI Opacity", 120, 1, 10, 1)
+	addSlider(theme, "corner", "Corner", 148, 0, 16, 1)
+	addSlider(theme, "headerH", "Header", 176, 24, 44, 2)
+	addSlider(theme, "titleSize", "Title Size", 204, 10, 20, 1)
+	addSlider(theme, "stroke", "Outline", 232, 1, 4, 1)
+	addSlider(theme, "sidebarW", "Sidebar", 260, 100, 180, 4)
+	addSlider(theme, "fontSize", "Font Size", 288, 8, 14, 1)
+	local subBtn = textButton(theme, "SUBTITLE", 8, 318, 104, 22, function() STATE.showSubtitle = not STATE.showSubtitle refreshGUI() end)
+	toggleUI.showSubtitle = {button = subBtn, text = "SUBTITLE"}
+	textButton(theme, "BG TINT", 120, 318, 104, 22, function() STATE.bgTint = STATE.bgTint % #PALETTE + 1; refreshGUI() end)
+	sliderUI.bgTintLabel = label(theme, tostring(STATE.bgTint), 234, 321, 60, 18, 10, Color3.fromRGB(255, 255, 255))
 
 	local misc = newPage("MISC", 420)
 	textButton(misc, "RESET ALL", 8, 8, 218, 26, function()
@@ -543,10 +568,92 @@ refreshGUI = function()
 	for key, b in pairs(swatchUI) do b.BackgroundColor3 = colorFor(key) end
 	for id, b in pairs(bindUI) do if waitingBind ~= id then b.Text = BINDS[id] end end
 	if sliderUI.accentSwatch then sliderUI.accentSwatch.BackgroundColor3 = accent() end
-	if header then header.BackgroundColor3 = accent() end
-	if panel then panel.BackgroundTransparency = cl(1 - STATE.guiOpacity / 12, 0.05, 0.85) end
+	if sliderUI.menuPresetLabel then sliderUI.menuPresetLabel.Text = STATE.menuPreset end
+	if sliderUI.bgTintLabel then sliderUI.bgTintLabel.Text = tostring(STATE.bgTint) end
+
+	if panel then
+		panel.Size = UDim2.fromOffset(STATE.menuW, STATE.menuH)
+		panel.BackgroundTransparency = cl(1 - STATE.guiOpacity / 12, 0.05, 0.85)
+		local tint = PALETTE[STATE.bgTint] or PALETTE[1]
+		panel.BackgroundColor3 = Color3.fromRGB(cl(tint[1] * 0.08, 0, 255), cl(tint[2] * 0.08, 0, 255), cl(tint[3] * 0.08, 0, 255))
+		if STATE.menuPreset == "Custom" then
+			-- keep the dragged position
+		elseif STATE.menuPreset == "Center" then
+			panel.AnchorPoint = Vector2.new(0.5, 0.5); panel.Position = UDim2.new(0.5, 0, 0.5, 0)
+		elseif STATE.menuPreset == "Top Left" then
+			panel.AnchorPoint = Vector2.new(0, 0); panel.Position = UDim2.fromOffset(12, 12)
+		elseif STATE.menuPreset == "Top Right" then
+			panel.AnchorPoint = Vector2.new(1, 0); panel.Position = UDim2.new(1, -12, 0, 12)
+		elseif STATE.menuPreset == "Bottom Left" then
+			panel.AnchorPoint = Vector2.new(0, 1); panel.Position = UDim2.new(0, 12, 1, -12)
+		else
+			panel.AnchorPoint = Vector2.new(1, 1); panel.Position = UDim2.new(1, -12, 1, -12)
+		end
+		if panelCorner then panelCorner.CornerRadius = UDim.new(0, STATE.corner) end
+		if panelStroke then panelStroke.Thickness = STATE.stroke; panelStroke.Color = accent() end
+	end
+	if header then header.Size = UDim2.new(1, 0, 0, STATE.headerH); header.BackgroundColor3 = accent() end
+	if headerCorner then headerCorner.CornerRadius = UDim.new(0, STATE.corner) end
+	if titleLabel then titleLabel.TextSize = STATE.titleSize end
+	if subtitleLabel then subtitleLabel.Visible = STATE.showSubtitle end
+	if sidebar then
+		sidebar.Size = UDim2.fromOffset(STATE.sidebarW, math.max(120, STATE.menuH - STATE.headerH - 10))
+		if sidebarCorner then sidebarCorner.CornerRadius = UDim.new(0, cl(STATE.corner - 2, 0, 16)) end
+	end
+	for _, p in pages do
+		p.Position = UDim2.fromOffset(STATE.sidebarW + 12, STATE.headerH + 4)
+		p.Size = UDim2.fromOffset(math.max(200, STATE.menuW - STATE.sidebarW - 18), math.max(160, STATE.menuH - STATE.headerH - 8))
+	end
+	if panel then
+		for _, o in panel:GetDescendants() do
+			if (o:IsA("TextButton") or o:IsA("TextLabel")) and o ~= titleLabel then o.TextSize = STATE.fontSize end
+		end
+	end
 end
 refreshGUI()
+
+-- Always-visible reopen button, in case the menu was closed.
+pcall(function()
+	local guiParent = lp and lp:FindFirstChild("PlayerGui") or game:GetService("CoreGui")
+	handleGui = inst("ScreenGui", nil, {Name = "KokuganLiteHandle", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 101})
+	handleGui.Parent = guiParent
+	local handle = inst("TextButton", handleGui, {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6),
+		Size = UDim2.fromOffset(34, 24), BackgroundColor3 = accent(),
+		BackgroundTransparency = 0.1, BorderSizePixel = 0, Font = Enum.Font.GothamBold,
+		TextSize = 13, TextColor3 = Color3.fromRGB(255, 255, 255), Text = "K",
+	})
+	corner(handle, 6)
+	handle.MouseButton1Click:Connect(function() if screen then screen.Enabled = not screen.Enabled end end)
+end)
+
+-- Drag the menu by its header.
+local dragging, dragStart, panelStart = false, nil, nil
+UIS.InputBegan:Connect(function(input)
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 or not header or not panel then return end
+	local p = input.Position
+	local ap, as = header.AbsolutePosition, header.AbsoluteSize
+	if p.X >= ap.X and p.X <= ap.X + as.X and p.Y >= ap.Y and p.Y <= ap.Y + as.Y then
+		dragging = true
+		dragStart = Vector2.new(p.X, p.Y)
+		panelStart = panel.Position
+		STATE.menuPreset = "Custom"
+	end
+end)
+UIS.InputChanged:Connect(function(input)
+	if not dragging or input.UserInputType ~= Enum.UserInputType.MouseMovement or not panel then return end
+	local p = input.Position
+	panel.Position = UDim2.new(panelStart.X.Scale, panelStart.X.Offset + (p.X - dragStart.X), panelStart.Y.Scale, panelStart.Y.Offset + (p.Y - dragStart.Y))
+end)
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+end)
+
+pcall(function()
+	game:GetService("StarterGui"):SetCore("SendNotification", {
+		Title = "Kokugan Lite", Text = "Loaded - press your menu key or click K", Duration = 5,
+	})
+end)
 
 local BIND_ACTION = {
 	esp = function() STATE.enabled = not STATE.enabled; if not STATE.enabled then for _, e in pairs(entries) do hideEntry(e) end end; refreshGUI() end,
@@ -604,5 +711,6 @@ G._KokuganLite.stop = function()
 	for _, e in pairs(entries) do destroyEntry(e) end
 	for _, e in pairs(npcEntries) do destroyEntry(e) end
 	if screen then pcall(function() screen:Destroy() end) end
+	if handleGui then pcall(function() handleGui:Destroy() end) end
 	G._KokuganLite = nil
 end
